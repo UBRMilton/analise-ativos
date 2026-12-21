@@ -235,7 +235,24 @@ async function criptoInfo(p, env) {
   const id = exigir(p, 'id').toLowerCase();
   if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(id)) throw new Error('Id inválido');
   const u = `https://api.coingecko.com/api/v3/coins/${encodeURIComponent(id)}?localization=false&tickers=true&community_data=false&developer_data=false`;
-  const j = await buscar(u, cgHeaders(env));
+  let j;
+  try {
+    j = await buscar(u, cgHeaders(env));
+  } catch (e) {
+    // Sem chave, a CoinGecko costuma recusar (429) a consulta completa vinda dos IPs compartilhados da Cloudflare.
+    // Plano B: o resumo de mercado, mais leve (sem a lista de exchanges)
+    const m = await buscar(`https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=${encodeURIComponent(id)}`, cgHeaders(env));
+    const x = Array.isArray(m) && m[0];
+    if (!x) throw e;
+    return {
+      fonte: 'CoinGecko (resumo)', parcial: true,
+      id: x.id, nome: x.name, simbolo: (x.symbol || '').toUpperCase(), categorias: [], lancamento: null,
+      precoUsd: x.current_price, variacao24h: x.price_change_percentage_24h, marketCap: x.market_cap,
+      fdv: x.fully_diluted_valuation, volume24h: x.total_volume,
+      ofertaCirculante: x.circulating_supply, ofertaTotal: x.total_supply, ofertaMaxima: x.max_supply,
+      exchanges: null, maiorExchangePct: null, paresBinance: [],
+    };
+  }
   const md = j.market_data || {};
   const exchanges = new Set((j.tickers || []).filter(t => !t.is_stale).map(t => t.market && t.market.identifier));
   const volPorExchange = {};
