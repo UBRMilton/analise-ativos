@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-tema="claro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Análise de ativos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+:root{--fundo:#EEF0F3;--cartao:#FFFFFF;--borda:#E1E4E8;--linha:#EEF0F3;--tinta:#1F2430;--suave:#5F6673;--azul:#1F4E79;--alta:#1E8A6E;--baixa:#C8423F;--ambar:#8A6100;
+  --t-alta:#E3F2EC;--t-baixa:#FBE9E8;--t-neutro:#F1F2F4;--zona:rgba(142,92,201,.07);--banda:rgba(31,78,121,.09);
+  --l-preco:#1F2430;--l-mm21:#8E5CC9;--l-mm50:#1F4E79;--l-mm200:#8A919C;--l-ifr:#8E5CC9;--l-macd:#1F4E79;--l-sinal:#D99A00;--b-alta:rgba(38,166,154,.75);--b-baixa:rgba(239,83,80,.75);
+  --mono:'JetBrains Mono',ui-monospace,monospace}
+[data-tema=escuro]{--fundo:#0D1117;--cartao:#161B22;--borda:#262D36;--linha:#1F252D;--tinta:#E6E8EB;--suave:#98A1AD;--azul:#5B9BD5;--alta:#3FB68B;--baixa:#F0625D;--ambar:#E0B04A;
+  --t-alta:rgba(63,182,139,.15);--t-baixa:rgba(240,98,93,.15);--t-neutro:#20262E;--zona:rgba(142,92,201,.12);--banda:rgba(91,155,213,.14);
+  --l-preco:#E6E8EB;--l-mm50:#5B9BD5;--l-macd:#5B9BD5;--l-mm200:#7D8590}
+html,body{height:100%}
+body{margin:0;background:var(--fundo);color:var(--tinta);font:12px/1.4 Inter,system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--azul);outline-offset:1px}
+a{color:var(--azul)}
+.mut{color:var(--suave)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.c-alta{color:var(--alta)}.c-baixa{color:var(--baixa)}
+/* barra superior */
+.topo{flex:0 0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:6px 10px;background:var(--cartao);border-bottom:1px solid var(--borda)}
+.marca{font-weight:600;font-size:13px}
+.seg{display:inline-flex;border:1px solid var(--borda);border-radius:5px;overflow:hidden;background:var(--cartao)}
+.seg button{border:0;background:transparent;height:26px;padding:0 9px;cursor:pointer;font-size:11.5px}
+.seg button+button{border-left:1px solid var(--borda)}
+.seg button[aria-pressed=true]{background:var(--azul);color:#fff}
+#form{display:flex;gap:4px}
+#ativo{height:28px;width:130px;border:1px solid var(--borda);background:var(--cartao);border-radius:5px;padding:0 8px;font-size:16px;text-transform:uppercase}
+.pri{height:28px;border:0;border-radius:5px;background:var(--azul);color:#fff;padding:0 12px;cursor:pointer}
+.ativo-info{display:flex;align-items:baseline;gap:8px;margin-left:6px;flex-wrap:nowrap;white-space:nowrap;overflow:hidden;flex:1 1 auto}
+#cabNome{max-width:240px;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:1700px){#cabStat{display:none}}
+.ativo-info h1{margin:0;font-size:16px;font-weight:600}
+#cabPreco{font-size:16px;font-weight:600}
+.direita{margin-left:auto;display:flex;gap:8px;align-items:center}
+.btn{height:26px;border:1px solid var(--borda);border-radius:5px;background:var(--cartao);padding:0 9px;cursor:pointer;font-size:11.5px}
+/* fita da lista */
+.fita{flex:0 0 auto;display:flex;align-items:center;gap:4px;padding:4px 10px;border-bottom:1px solid var(--borda);background:var(--cartao);overflow-x:auto;white-space:nowrap}
+.fita .item{display:inline-flex;align-items:center;gap:6px;border:1px solid transparent;background:none;border-radius:4px;padding:2px 6px;cursor:pointer;height:24px}
+.fita .item[aria-current=true]{border-color:var(--borda);background:var(--t-neutro)}
+.fita .rem{border:0;background:none;color:var(--suave);cursor:pointer;width:22px;height:24px;margin-left:-4px}
+.selo{font-size:11px;border-radius:3px;padding:0 5px;font-weight:600;font-family:var(--mono)}
+#avisoPrevia{margin-left:auto;color:var(--ambar);font-size:11.5px;display:flex;gap:6px;align-items:center}
+/* corpo: cartões de tamanho fixo; gráfico ocupa 3 colunas x 2 linhas, veredito 1 x 2 ao lado */
+.linha1{display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);gap:6px;padding:6px 6px 0;height:428px}
+.corpo{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));grid-auto-rows:205px;gap:6px;padding:6px}
+.noticias-c{margin:0 6px 6px;height:220px}
+#noticias{columns:2 420px;column-gap:18px}
+#noticias li{break-inside:avoid}
+#analises{display:contents}
+.c{background:var(--cartao);border:1px solid var(--borda);border-radius:6px;padding:6px 8px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.ch{display:flex;align-items:center;gap:6px;font-size:11px;min-height:18px}
+.ct{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cv{margin-left:auto;color:var(--suave);font-family:var(--mono);font-size:11px;white-space:nowrap}
+.tag{font-size:10.5px;font-weight:600;border-radius:3px;padding:1px 6px;white-space:nowrap;flex:0 0 auto;margin-left:auto}
+.t-alta{background:var(--t-alta);color:var(--alta)}.t-baixa{background:var(--t-baixa);color:var(--baixa)}.t-neutro{background:var(--t-neutro);color:var(--suave)}
+/* gráfico principal */
+.graf-c{padding:0}
+.barra{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:4px 6px;border-bottom:1px solid var(--borda)}
+.chip{height:22px;border:1px solid var(--borda);border-radius:11px;background:var(--cartao);padding:0 6px;cursor:pointer;font-size:11px;display:inline-flex;align-items:center;gap:4px}
+.chip[aria-pressed=true]{border-color:var(--azul);background:var(--t-neutro);color:var(--azul);font-weight:500}
+.chip i{width:8px;height:3px;border-radius:2px;display:inline-block}
+.barra .seg button{height:22px;padding:0 7px}
+.graf{position:relative;flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+#g-principal{flex:1 1 auto;min-height:150px}
+.legenda{position:absolute;top:3px;left:6px;right:74px;z-index:3;font-size:10.5px;line-height:1.45;pointer-events:none;padding:1px 4px;border-radius:3px;font-family:var(--mono)}
+.legenda span{margin-right:6px}
+.sub{position:relative;border-top:1px solid var(--borda);flex:0 0 auto}
+.sub>span{position:absolute;top:2px;left:8px;z-index:3;font-size:10.5px;color:var(--suave);font-family:var(--mono)}
+#g-ifr{height:64px}#g-macd{height:72px}
+/* resumo */
+.resumo{gap:4px}
+.resumo .ch{font-size:12px}
+#resTag{font-size:14px;padding:4px 10px;margin:2px 0 0;align-self:flex-start;margin-left:0}
+.res-frase{margin:0;font-size:11.5px;line-height:1.35}
+.res-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));align-content:start;gap:6px 12px;flex:1 1 auto;min-height:0;overflow:hidden}
+.res-cols p{margin:0 0 2px;font-size:11px;font-weight:600}
+.res-cols ul{margin:0;padding-left:14px;font-size:11.5px;line-height:1.3}
+.res-nota{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;border-top:1px solid var(--linha);padding-top:4px;font-size:11.5px;flex:0 0 auto}
+#nota{font-family:var(--mono);font-size:15px;font-weight:600}
+.lnk{border:0;background:none;color:var(--azul);cursor:pointer;padding:0;font-size:11px;text-decoration:underline}
+#noticias{list-style:none;margin:4px 0 0;padding:0;overflow:auto;flex:1}
+#noticias li{padding:3px 0;border-bottom:1px solid var(--linha);font-size:11.5px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#noticias li:last-child{border-bottom:0}
+#noticias a{color:var(--tinta);text-decoration:none}#noticias a:hover{text-decoration:underline}
+.analise .mini{position:relative;flex:1 1 auto;min-height:46px;margin-top:3px;border-bottom:1px solid var(--linha)}
+.mini svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.mini .cursor{position:absolute;top:0;bottom:0;width:1px;background:var(--suave);opacity:.6;pointer-events:none}
+.analise .cv{position:absolute;left:0;top:0;z-index:2;background:var(--cartao);padding:0 4px 0 0;color:var(--tinta);font-weight:500;line-height:1.3}
+.eixo{position:absolute;right:0;font-size:9.5px;color:var(--suave);font-family:var(--mono);background:var(--cartao);padding:0 2px;line-height:1.2}
+.e-sup{top:0}.e-inf{bottom:0}
+.lg{position:absolute;left:0;bottom:0;display:flex;gap:7px;font-size:9.5px;color:var(--suave);background:var(--cartao);padding:0 3px 0 0;line-height:1.3}
+.lg i{display:inline-block;width:8px;height:2px;margin-right:3px;vertical-align:middle}
+.lg i.l-preco{background:var(--l-preco)}.lg i.l-mm21{background:var(--l-mm21)}.lg i.l-mm50{background:var(--l-mm50)}.lg i.l-mm200{background:var(--l-mm200)}.lg i.l-macd{background:var(--l-macd)}.lg i.l-sinal{background:var(--l-sinal)}.lg i.l-alta{background:var(--alta)}.lg i.l-baixa{background:var(--baixa)}
+.tx{margin:4px 0 0;font-size:11.5px;line-height:1.35;flex:0 0 auto}
+.rot{display:flex;justify-content:space-around;text-align:center;font-size:10px;color:var(--suave);margin-top:2px}
+.rot span{flex:1;display:flex;flex-direction:column}.rot b{font-family:var(--mono);font-size:11px;font-weight:500}
+/* traços dos mini-gráficos */
+polyline{fill:none;stroke-width:1.3;stroke-linejoin:round}
+.l-preco{stroke:var(--l-preco)}.l-mm21{stroke:var(--l-mm21)}.l-mm50{stroke:var(--l-mm50)}.l-mm200{stroke:var(--l-mm200)}.l-ifr{stroke:var(--l-ifr);stroke-width:1.6}
+.l-macd{stroke:var(--l-macd)}.l-sinal{stroke:var(--l-sinal)}.l-alta{stroke:var(--alta)}.l-baixa{stroke:var(--baixa)}.l-bbm{stroke:var(--suave);stroke-dasharray:3 3}.grossa{stroke-width:2}
+.b-alta{fill:var(--b-alta)}.b-baixa{fill:var(--b-baixa)}.forte{opacity:1}
+.zona{fill:var(--zona)}.banda{fill:var(--banda)}
+line{stroke:var(--suave);stroke-width:1;stroke-dasharray:2 3;opacity:.7}
+line.h-alta{stroke:var(--alta);stroke-dasharray:4 3;opacity:1}line.h-baixa{stroke:var(--baixa);stroke-dasharray:4 3;opacity:1}
+/* carteira */
+.res-pos{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;font-size:11.5px;border-top:1px solid var(--linha);padding-top:4px;flex:0 0 auto}
+.res-pos:empty{display:none}
+.res-pos .tag{margin-left:0}
+.res-pos .mot{flex-basis:100%;color:var(--suave);font-size:11px;line-height:1.3}
+.cart-topo{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:12px}
+.cart-topo label{margin-left:auto}
+.cart-topo input{width:52px}
+.cart-rolagem{overflow-x:auto}
+.cart td{vertical-align:top}
+.cart td.num{white-space:nowrap}
+.cart .mot{display:block;color:var(--suave);font-size:11px;white-space:normal;min-width:180px;max-width:300px;margin-top:2px}
+.cart-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px 8px;align-items:end;margin:12px 0 6px;padding-top:10px;border-top:1px solid var(--borda)}
+.cart-form label{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--suave)}
+.cart-form input,.cart-form select{font:inherit;font-size:12.5px;padding:4px 6px;border:1px solid var(--borda);border-radius:4px;background:var(--cartao);color:var(--tinta)}
+.cart-form:not(.swing) .so-swing{display:none}
+.cart-regras{font-size:11px;line-height:1.4;margin:8px 0 0}
+.lnk-rm{background:none;border:0;color:var(--suave);cursor:pointer;font:inherit;font-size:11px;padding:0}
+.lnk-rm.conf{color:var(--baixa);font-weight:500}
+/* fundamentos */
+.fund-c{margin:0 6px 6px}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));grid-auto-rows:minmax(196px,auto);gap:6px}
+.fc{gap:3px}
+.ftab{width:100%;border-collapse:collapse;font-size:11.5px}
+.ftab td{padding:3px 2px;border-bottom:1px solid var(--linha);white-space:nowrap}
+.ftab td:first-child{white-space:normal}
+.ftab tr:last-child td{border-bottom:0}
+.ftab td.num{width:1%;padding-left:8px}
+.fcol{position:relative;flex:1 1 auto;min-height:60px;margin-bottom:12px;border-bottom:1px solid var(--linha)}
+.fcol svg{position:absolute;inset:0;width:100%;height:100%}
+.fcol .base{stroke:var(--linha)}
+.b-rec{fill:var(--azul);opacity:.35}.b-luc{fill:var(--azul)}.b-rec.ttm{fill:var(--alta);opacity:.35}.b-luc.ttm{fill:var(--alta)}
+.i-rec{background:var(--azul);opacity:.35}.i-luc{background:var(--azul)}
+.fleg{position:static;margin-top:0}
+.c-neutro{color:var(--suave)}
+/* mercado cripto */
+.cri-dois{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cri-leg{font-size:10px}
+.cri-dois .msp{min-height:46px}
+.b-alta{fill:var(--alta)}.b-baixa{fill:var(--baixa)}
+.niveis tr.atual td{font-weight:600;background:var(--linha)}
+#cri .fc{min-height:196px}
+#cri .msp{flex:0 0 58px;min-height:58px}
+#cri .cri-dois .msp{flex-basis:46px;min-height:46px}
+/* valuation, ranking e tokenomics */
+.dcf th{font-weight:500;color:var(--suave);font-size:11px;text-align:left;padding:2px}
+.dcf-aj{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:11px;margin-top:4px}
+.dcf-aj input{width:54px;font:inherit;font-size:11.5px;padding:2px 4px;border:1px solid var(--borda);border-radius:4px;background:var(--cartao);color:var(--tinta)}
+.dcf-aj .mut{flex-basis:100%;line-height:1.3}
+#rkLista{font:inherit;font-size:12px;padding:3px 6px;border:1px solid var(--borda);border-radius:4px;background:var(--cartao);color:var(--tinta)}
+.rk td,.rk th{white-space:nowrap;font-size:12px}
+.rk .rk-nome{max-width:260px;overflow:hidden;text-overflow:ellipsis}
+#dlgRanking{width:min(1100px,96vw)}
+.desb-form{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:end;margin-top:6px;padding-top:6px;border-top:1px solid var(--linha)}
+.desb-form label{display:flex;flex-direction:column;gap:2px;font-size:10.5px;color:var(--suave)}
+.desb-form .larga{flex:1 1 160px}
+.desb-form input{font:inherit;font-size:12px;padding:3px 5px;border:1px solid var(--borda);border-radius:4px;background:var(--cartao);color:var(--tinta);width:120px}
+.desb-form .larga input{width:100%}
+/* setor */
+.fc-total{grid-column:1/-1}
+.pares-ctl{margin-left:auto;display:flex;gap:6px;align-items:center}
+.pares-ctl input{font:inherit;font-size:12px;padding:3px 6px;border:1px solid var(--borda);border-radius:4px;background:var(--cartao);color:var(--tinta);width:min(340px,48vw)}
+.pares-rolagem{overflow-x:auto}
+.pares td,.pares th{white-space:nowrap;font-size:11.5px}
+.pares tr.atual td{font-weight:600;background:var(--linha)}
+/* ambiente macro */
+.mres{margin:0 2px 6px;font-size:12px;line-height:1.35}
+.mres:empty{display:none}
+.fc-larga{grid-column:span 2}
+@media (max-width:700px){.fc-larga{grid-column:auto}}
+
+.macro-c{margin:0 6px 6px}
+.mhead{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;padding:0 2px 5px;font-size:12px}
+.mhead .ct{font-size:12.5px}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));grid-auto-rows:162px;gap:6px}
+.mc{gap:2px}
+.mv{display:flex;align-items:baseline;gap:6px;font-size:11.5px;font-weight:500;white-space:nowrap;overflow:hidden}
+.mv .num{overflow:hidden;text-overflow:ellipsis}
+.mv .fonte{margin-left:auto;font-size:11px;color:var(--suave);font-weight:400;text-decoration:none}.mv .fonte:hover{text-decoration:underline}
+.msp{position:relative;flex:1 1 auto;min-height:34px;margin:1px 0 0;border-bottom:1px solid var(--linha)}
+.e-ini{position:absolute;left:0;bottom:1px;font-size:9.5px;color:var(--suave);font-family:var(--mono);background:var(--cartao);padding:0 2px 0 0;line-height:1.2}
+.e-x{position:absolute;left:0;right:0;bottom:-12px;height:11px;font-size:9px;color:var(--suave);font-family:var(--mono)}
+.e-x span{position:absolute;transform:translateX(-50%)}
+.msp .lg{bottom:auto;top:0}
+.mtx{font-size:11px;line-height:1.32;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-top:3px}
+.mc:has(.e-x) .mtx{margin-top:13px;-webkit-line-clamp:2}
+.l-macro{stroke:var(--azul);stroke-width:1.5}.p-macro{fill:var(--azul)}.l-antes{stroke:var(--suave);stroke-dasharray:3 3}
+.i-macro{background:var(--azul)}.i-antes{background:var(--suave)}
+line.tique{stroke-dasharray:none;opacity:.5}
+/* diálogo de detalhes */
+dialog{border:1px solid var(--borda);border-radius:8px;background:var(--cartao);color:var(--tinta);width:min(860px,94vw);max-height:86vh;padding:0}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+.dlg-cab{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--borda)}
+.dlg-corpo{padding:10px 12px;overflow:auto;max-height:calc(86vh - 48px)}
+.abas button{border:0;background:none;padding:6px 10px;cursor:pointer;border-bottom:2px solid transparent;color:var(--suave)}
+.abas button[aria-selected=true]{border-bottom-color:var(--azul);color:var(--tinta);font-weight:500}
+.t{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:10px}
+.t th,.t td{padding:4px 6px;border-bottom:1px solid var(--linha);text-align:left;vertical-align:top}
+.t th{font-weight:500;color:var(--suave);font-size:11px}
+.dir-t{text-align:right!important}
+#resumoTexto{width:100%;height:300px;border:1px solid var(--borda);background:var(--cartao);border-radius:5px;padding:8px;font:11.5px/1.45 var(--mono);resize:vertical}
+#erro{color:var(--baixa);margin:0;padding:3px 10px;background:var(--cartao)}#erro:empty,#status:empty{display:none}
+#status{margin:0;padding:3px 10px;background:var(--cartao)}
+.aviso{font-size:10.5px;color:var(--suave);padding:3px 10px;flex:0 0 auto}
+/* telas estreitas: veredito abaixo do gráfico */
+@media (max-width:860px){.linha1{grid-template-columns:minmax(0,1fr);height:auto}.graf-c{height:400px}.noticias-c{height:auto;max-height:420px}}
+@media (max-width:640px){#ativo{width:100px}.ativo-info{margin-left:0;flex-wrap:wrap;white-space:normal}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="topo">
+  <span class="marca">Análise de ativos</span>
+  <div class="seg" role="group" aria-label="Mercado">
+    <button type="button" data-mercado="acao">Ações</button>
+    <button type="button" data-mercado="cripto">Cripto</button>
+  </div>
+  <form id="form" role="search">
+    <input id="ativo" name="ativo" placeholder="NVDA, MU, AMD…" autocomplete="off" aria-label="Ativo">
+    <button class="pri" type="submit">Analisar</button>
+  </form>
+  <div class="ativo-info">
+    <h1 id="cabTicker">—</h1><span id="cabNome" class="mut"></span>
+    <span id="cabPreco" class="num"></span><span id="cabVar" class="num"></span>
+    <span id="cabStat" class="mut"></span>
+  </div>
+  <div class="direita">
+    <div class="seg" role="group" aria-label="Perfil">
+      <button type="button" data-perfil="swing">Swing trade</button>
+      <button type="button" data-perfil="hold">Buy and hold</button>
+    </div>
+    <button type="button" class="btn" id="abrirRanking">Ranking</button>
+    <button type="button" class="btn" id="abrirCarteira">Carteira</button>
+    <button type="button" class="btn" id="tema" aria-pressed="false">Tema escuro</button>
+  </div>
+</header>
+<nav class="fita" aria-label="Minha lista">
+  <span class="mut">Lista</span>
+  <span id="lista" style="display:inline-flex;gap:2px"></span>
+  <button type="button" id="adicionar" class="btn">+ Adicionar atual</button>
+  <span id="avisoPrevia" hidden></span>
+</nav>
+<p id="status" class="mut" role="status"></p>
+<p id="erro" role="alert"></p>
+
+<div class="linha1">
+  <section class="c graf-c" aria-label="Gráfico">
+    <div class="barra">
+      <div class="seg" role="group" aria-label="Período de cada candle">
+        <button type="button" data-tf="15m">15m</button><button type="button" data-tf="1h">1h</button><button type="button" data-tf="4h">4h</button>
+        <button type="button" data-tf="1D">D</button><button type="button" data-tf="1S">S</button><button type="button" data-tf="1M">M</button>
+      </div>
+      <button type="button" class="chip" data-op="mm9"><i style="background:#E0A100"></i>MM9</button>
+      <button type="button" class="chip" data-op="mm21"><i style="background:#8E5CC9"></i>MM21</button>
+      <button type="button" class="chip" data-op="mm50"><i style="background:var(--l-mm50)"></i>MM50</button>
+      <button type="button" class="chip" data-op="mm200"><i style="background:#8A919C"></i>MM200</button>
+      <button type="button" class="chip" data-op="bb">Bollinger</button>
+      <button type="button" class="chip" data-op="volume">Vol.</button>
+      <button type="button" class="chip" data-op="ifr">IFR</button>
+      <button type="button" class="chip" data-op="macd">MACD</button>
+      <button type="button" class="chip" data-op="sinais">Sinais</button>
+      <button type="button" class="chip" data-op="log" title="Escala logarítmica: melhor para ver décadas de histórico">Log</button>
+      <button type="button" class="chip" id="ajustar" title="Mostrar todo o histórico">Tudo</button>
+      <a id="linkTv" class="mut" style="margin-left:auto;font-size:11px" target="_blank" rel="noopener" title="Abrir no TradingView">TV ↗</a>
+    </div>
+    <div class="graf">
+      <div class="legenda" id="leg"></div>
+      <div id="g-principal" role="img" aria-label="Gráfico de candles com médias e volume"></div>
+      <div class="sub" id="caixaIfr"><span id="legIfr"></span><div id="g-ifr" role="img" aria-label="IFR de 14 períodos"></div></div>
+      <div class="sub" id="caixaMacd"><span id="legMacd"></span><div id="g-macd" role="img" aria-label="MACD 12, 26, 9"></div></div>
+    </div>
+  </section>
+  <section class="c resumo" aria-label="Resumo">
+    <div class="ch"><span class="ct" id="resTit">Veredito técnico</span></div>
+    <span id="resTag" class="tag"></span><span class="mut" id="resCont" style="font-size:11px"></span>
+    <p class="res-frase" id="resFrase"></p>
+    <div class="res-cols">
+      <div><p class="c-alta">A favor da compra</p><ul id="resPro"></ul></div>
+      <div><p class="c-baixa">Contra</p><ul id="resContra"></ul></div>
+    </div>
+    <div class="res-pos" id="resPos"></div>
+    <div class="res-nota"><span id="notaTit">Nota</span> <span><span id="nota">—</span><span class="mut">/100</span></span><span id="faixa" class="tag" style="margin-left:0"></span><span id="notaCob" class="mut"></span><span id="travasResumo"></span>
+      <span style="display:flex;gap:10px"><button type="button" class="lnk" data-abrir="criterios">Detalhes da nota</button><button type="button" class="lnk" data-abrir="resumo">Para o Claude</button></span></div>
+  </section>
+</div>
+<div class="corpo">
+  <div id="analises"></div>
+</div>
+<section class="fund-c" id="fundSec" aria-label="Fundamentos" hidden>
+  <div class="mhead" id="fundCab"></div>
+  <div class="fgrid" id="fund"></div>
+</section>
+<section class="fund-c" id="criSec" aria-label="Mercado cripto" hidden>
+  <div class="mhead" id="criCab"></div>
+  <div class="fgrid" id="cri"></div>
+</section>
+<section class="fund-c" id="tokSec" aria-label="Tokenomics" hidden>
+  <div class="mhead" id="tokCab"></div>
+  <div class="fgrid" id="tok"></div>
+</section>
+<section class="fund-c" id="tecSec" aria-label="Ferramentas do setor" hidden>
+  <div class="mhead" id="tecCab"></div>
+  <div class="fgrid" id="tec"></div>
+</section>
+<section class="macro-c" aria-label="Ambiente macro">
+  <div class="mhead"><span class="ct" id="macroTit">Ambiente macro</span><span id="macroNota"></span><span class="mut" id="macroInfo"></span></div>
+  <p class="mres" id="macroResumo"></p>
+  <div class="mgrid" id="macro"></div>
+</section>
+<section class="c noticias-c" aria-label="Notícias">
+    <div class="ch"><span class="ct">Notícias</span><span class="cv" id="noticiasResumo"></span></div>
+    <ul id="noticias"></ul>
+  </section>
+<p class="aviso">Leituras clássicas dos indicadores e nota por critérios: diagnóstico, não recomendação de investimento. Cotações com atraso. Gráficos: TradingView Lightweight Charts. <a href="metodologia.html">Como a nota é calculada</a></p>
+
+<dialog id="dlgRanking" aria-label="Ranking por valor de mercado">
+  <div class="dlg-cab">
+    <span class="ct">Ranking por valor de mercado</span>
+    <select id="rkLista" aria-label="Lista"><option value="largest_market_cap">Maiores dos EUA</option><option value="ms_technology">Tecnologia</option><option value="growth_technology_stocks">Tecnologia em crescimento</option></select>
+    <span id="rkInfo" class="mut" style="font-size:11px"></span>
+    <button type="button" class="btn" id="rkFechar" style="margin-left:auto">Fechar</button>
+  </div>
+  <div class="dlg-corpo"><div id="rkTabela" class="cart-rolagem"></div></div>
+</dialog>
+<dialog id="dlgCarteira" aria-label="Minha carteira">
+  <div class="dlg-cab">
+    <span class="ct">Minha carteira</span><span id="cartTotal" class="mut num" style="font-size:12px"></span>
+    <button type="button" class="btn" id="cartAtualizar" style="margin-left:auto">Atualizar sinais</button>
+    <button type="button" class="btn" id="cartFechar">Fechar</button>
+  </div>
+  <div class="dlg-corpo">
+    <p class="cart-topo"><span id="cartStatus" class="mut" role="status"></span>
+      <label class="mut">Limite por ativo <input id="cartLimite" type="number" min="5" max="100" step="1" inputmode="numeric"> %</label></p>
+    <div class="cart-rolagem"><table class="t cart"><thead><tr><th>Ativo</th><th>Perfil</th><th class="dir-t">Qtd</th><th class="dir-t">Preço médio</th><th class="dir-t">Preço</th><th class="dir-t">Resultado</th><th class="dir-t">Peso</th><th class="dir-t">Nota</th><th>Sinal</th><th></th></tr></thead>
+      <tbody id="cartLinhas"></tbody></table></div>
+    <form id="cartForm" class="cart-form" autocomplete="off">
+      <p class="ct" style="grid-column:1/-1;margin:0">Registrar operação</p>
+      <label>Mercado<select name="tipo"><option value="acao">Ações</option><option value="cripto">Cripto</option></select></label>
+      <label>Ativo<input name="ticker" required placeholder="NVDA, PETR4, BTC" maxlength="12"></label>
+      <label>Perfil<select name="perfil"><option value="hold">Buy and hold</option><option value="swing">Swing</option><option value="day">Day trade (cripto)</option></select></label>
+      <label>Operação<select name="op"><option value="compra">Compra</option><option value="venda">Venda</option></select></label>
+      <label>Data<input name="data" type="date" required></label>
+      <label>Quantidade<input name="qtd" type="number" step="any" min="0" required inputmode="decimal"></label>
+      <label>Preço unitário<input name="preco" type="number" step="any" min="0" required inputmode="decimal"></label>
+      <label class="so-swing">Stop<input name="stop" type="number" step="any" min="0" inputmode="decimal" placeholder="opcional"></label>
+      <label class="so-swing">Alvo<input name="alvo" type="number" step="any" min="0" inputmode="decimal" placeholder="opcional"></label>
+      <button class="pri" type="submit">Registrar</button>
+    </form>
+    <p class="mut cart-regras"><b>Como os sinais funcionam.</b> Buy and hold: <i>Revisar a tese</i> quando uma trava de fundamentos é acionada ou a nota B&amp;H fica abaixo de 40 por 2 meses; <i>Atenção</i> quando a nota cai abaixo de 40 há menos tempo; <i>Rebalancear</i> quando o ativo passa do seu limite de peso; <i>Pode reforçar</i> com nota 65 ou mais e preço abaixo do seu preço médio ou 8% abaixo da máxima de 3 meses; nos demais casos, <i>Manter</i>. Queda de preço sozinha nunca gera venda. Swing: stop, alvo, trava do swing e veredito técnico diário. São alertas por regras, não recomendação. Os dados da carteira ficam só neste navegador.</p>
+  </div>
+</dialog>
+<dialog id="detalhes" aria-label="Detalhes da nota">
+  <div class="dlg-cab">
+    <div class="abas" role="tablist">
+      <button type="button" role="tab" data-aba="criterios" aria-selected="true">Critérios da nota</button>
+      <button type="button" role="tab" data-aba="resumo" aria-selected="false">Resumo para o Claude</button>
+    </div>
+    <button type="button" class="btn" id="fechar" style="margin-left:auto">Fechar</button>
+  </div>
+  <div class="dlg-corpo">
+    <div data-painel="criterios"><div id="pilares"></div><p class="ct" style="margin:6px 0 4px">Travas de risco (limitam a nota a 64)</p><table class="t"><tbody id="travas"></tbody></table></div>
+    <div data-painel="resumo" hidden>
+      <p class="mut" style="margin:0 0 6px">Copie e cole numa conversa com o Claude para pedir a leitura de contexto e riscos.</p>
+      <textarea id="resumoTexto" readonly aria-label="Resumo do ativo"></textarea>
+      <button type="button" class="pri" id="copiar" style="margin-top:8px">Copiar resumo</button>
+    </div>
+  </div>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" integrity="sha384-OK7vELvjHdhUFi31JYioPIcRHTROLdcDa6ZsNWgvgLaKj+9JqhU0Ad8g4wz3CXjA" crossorigin="anonymous"></script>
+<script src="config.js"></script>
+<script src="motor.js"></script>
+<script src="tecnico.js"></script>
+<script src="grafico.js"></script>
+<script src="painel.js"></script>
+<script src="macro.js"></script>
+<script src="fundamentos.js"></script>
+<script src="resultados.js"></script>
+<script src="tecnologia.js"></script>
+<script src="valuation.js"></script>
+<script src="tokenomics.js"></script>
+<script src="cripto.js"></script>
+<script src="carteira.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

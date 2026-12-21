@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Como a nota é calculada</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F6F7F9}
+a{color:#1F4E79}a:hover{color:#163A5A}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.t th,.t td{padding:8px 10px;border-bottom:1px solid #E6E8EC;text-align:left;vertical-align:top}
+.t thead th{font-weight:500;color:#5B6270;background:#F6F7F9;font-size:12px}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:none}
+.card{background:#FFFFFF;border:1px solid #E3E6EA;border-radius:10px;padding:18px;box-sizing:border-box;min-width:0}
+.lbl{font-size:12px;color:#5B6270;margin:0}
+.nav{display:inline-flex;align-items:center;height:36px;padding:0 14px;text-decoration:none;font-size:13px;color:#1F2430;background:#FFFFFF}
+.p{margin:0;font-size:14px;line-height:1.55}
+.li{margin:0;padding-left:18px;font-size:13px;line-height:1.6}
+
+*{box-sizing:border-box;min-width:0}
+</style>
+</head>
+<body>
+<div style="font-family: Inter, system-ui, sans-serif; color: #1F2430; max-width: 1320px; margin: 0 auto; padding: 24px 20px 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between">
+<h1 style="margin: 0; font-size: 26px; font-weight: 600">Como a nota é calculada</h1>
+<nav style="display: flex; border: 1px solid #CDD2D9; border-radius: 6px; overflow: hidden">
+<a href="index.html" class="nav">Voltar à análise</a>
+</nav>
+</header>
+<p class="p" style="max-width: 900px; color: #3D4350">A nota de 0 a 100 resume critérios objetivos em seis pilares. Ela mostra o que os dados dizem hoje e por quê; não prevê o preço nem é recomendação. Os pesos abaixo são a proposta inicial e serão calibrados com backtest na fase 2.</p>
+
+<section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px">
+<div class="card" style="display: flex; flex-direction: column; gap: 6px"><p style="margin: 0; font-size: 12px; font-weight: 600; color: #1F4E79">1 · Pontuar cada critério</p><p class="p">De 0 a 100, por faixas fixas para cada indicador (por exemplo, EBIT / valor da firma de 10% ou mais vale 90; de 3%, vale 45). A comparação com os pares do setor entra depois, na calibragem pelo backtest.</p></div>
+<div class="card" style="display: flex; flex-direction: column; gap: 6px"><p style="margin: 0; font-size: 12px; font-weight: 600; color: #1F4E79">2 · Média por pilar</p><p class="p">Cada pilar é a média dos seus critérios. Critério sem dado sai da conta e reduz a confiança exibida na ficha.</p></div>
+<div class="card" style="display: flex; flex-direction: column; gap: 6px"><p style="margin: 0; font-size: 12px; font-weight: 600; color: #1F4E79">3 · Peso por perfil</p><p class="p">A nota é a média ponderada dos pilares. Swing trade privilegia tendência; buy and hold privilegia valor e qualidade.</p></div>
+<div class="card" style="display: flex; flex-direction: column; gap: 6px"><p style="margin: 0; font-size: 12px; font-weight: 600; color: #1F4E79">4 · Travas e faixas</p><p class="p">Uma trava acionada limita a nota a 64 (no máximo Neutro). Faixas: 0–39 desfavorável, 40–64 neutro, 65–100 favorável.</p></div>
+</section>
+
+<div class="card" style="display: flex; flex-direction: column; gap: 10px">
+<p class="lbl">Ações (EUA e B3) · pesos por perfil: swing longo e buy and hold</p>
+<table class="t">
+<thead><tr><th scope="col" style="width: 15%">Pilar</th><th scope="col" style="width: 8%; text-align: right">Swing</th><th scope="col" style="width: 9%; text-align: right">Buy and hold</th><th scope="col" style="width: 33%">Critérios</th><th scope="col" style="width: 35%">Por que entra</th></tr></thead>
+<tbody>
+<tr><td style="font-weight: 500">Tendência e momento</td><td style="text-align: right">45%</td><td style="text-align: right">10%</td><td>Preço × MM200 e momento de 12 meses sem o último (contam em dobro); MM50 × MM200; MACD (12, 26, 9); IFR (14); Bollinger (20, 2); volume</td><td>Momento de 12 meses é documentado desde Jegadeesh e Titman (1993), inclusive na B3; filtro de 200 dias reduz quedas (Faber, 2007). Regras técnicas de curto prazo têm evidência mista em ações, por isso pesam menos.</td></tr>
+<tr><td style="font-weight: 500">Valor</td><td style="text-align: right">10%</td><td style="text-align: right">20%</td><td>EBIT / valor da firma (conta 2×), P/L, P/VP (meio peso), fluxo de caixa livre / valor de mercado, dividend yield (meio peso); nos EUA, também P/L projetado pelo consenso (0,75×) e DCF reverso (1×)</td><td>EBIT/EV é o "rendimento" da fórmula de Greenblatt; o prêmio de valor aparece também em estudos com ações brasileiras.</td></tr>
+<tr><td style="font-weight: 500">Qualidade</td><td style="text-align: right">10%</td><td style="text-align: right">25%</td><td>ROIC, ROE, margem líquida, crescimento da receita em 12 meses, estabilidade do lucro em 5 anos, Piotroski F-score (12 meses atuais contra os 12 anteriores)</td><td>Rentabilidade, baixa alavancagem e lucro estável são a base dos índices de qualidade da MSCI; o F-score (0 a 9) separa empresas baratas fortes das fracas.</td></tr>
+<tr><td style="font-weight: 500">Saúde financeira</td><td style="text-align: right">5%</td><td style="text-align: right">15%</td><td>Dívida líquida / EBITDA, EBIT / juros, liquidez corrente, fluxo de caixa operacional</td><td>Evita a "armadilha de valor": ação barata porque a empresa está em dificuldade.</td></tr>
+<tr><td style="font-weight: 500">Resultados e notícias</td><td style="text-align: right">15%</td><td style="text-align: right">15%</td><td>Último trimestre contra o mesmo trimestre do ano anterior: receita e lucro (1,25× cada), aceleração da receita e margem operacional (0,75× cada); reação do preço ao resultado descontado o índice, até 90 dias depois (1×); tom das notícias em 30 dias (0,5×, limitado a 35–65 pontos)</td><td>O resultado divulgado é a informação que mais move a tese. Ações que reagem bem ao resultado tendem a seguir subindo nas semanas seguintes (deriva pós-resultado, Bernard e Thomas, 1989). O noticiário entra com peso mínimo e teto, para a nota não oscilar com manchete do dia.</td></tr>
+<tr><td style="font-weight: 500">Ambiente macro</td><td style="text-align: right">15%</td><td style="text-align: right">15%</td><td>B3: juros longos (pré 10 anos, variação em 3 meses, peso 2), curva DI, juro real, dívida bruta, IPCA × meta, M2, IBC-Br, câmbio, Treasury 10 anos. EUA: Treasury 10 anos (peso 2), inclinação da curva, juro real, Fed, M2, dívida federal, DXY, VIX</td><td>Os juros longos movem a bolsa mais que a Selic: de 2011 a 2026, o Ibovespa subiu em média 9,7% nos trimestres de queda dos juros de 10 anos e caiu 4,9% nos de alta (Itaú BBA). Curva invertida antecipa recessões, mas não prevê ações abaixo do caixa (Fama e French, 2019), por isso pesa pouco.</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="card" style="display: flex; flex-direction: column; gap: 10px">
+<p class="lbl">Criptomoedas · pesos por perfil: swing curto e day trade</p>
+<table class="t">
+<thead><tr><th scope="col" style="width: 15%">Pilar</th><th scope="col" style="width: 8%; text-align: right">Swing curto</th><th scope="col" style="width: 9%; text-align: right">Day trade</th><th scope="col" style="width: 33%">Critérios</th><th scope="col" style="width: 35%">Por que entra</th></tr></thead>
+<tbody>
+<tr><td style="font-weight: 500">Gráfico de 1 hora</td><td style="text-align: right">10%</td><td style="text-align: right">40%</td><td>Preço contra a MM50 e MM20 contra MM50 no 1h, retorno de 24 horas, IFR no 1h, volume das últimas 6 horas e amplitude por hora (ATR) e preço contra o VWAP de 24 horas</td><td>No day trade, o que importa é o movimento das próximas horas e se há oscilação e liquidez suficientes para entrar e sair. Os fundamentos do token não pesam nesse horizonte.</td></tr>
+<tr><td style="font-weight: 500">Tendência e momento</td><td style="text-align: right">30%</td><td style="text-align: right">5%</td><td>Preço × MM200 (em dobro), MM50 × MM200, retornos de 30 e 90 dias, MACD, IFR, Bollinger (20, 2), volume; nas altcoins, força relativa contra o bitcoin em 30 dias</td><td>Em cripto, o momento de série temporal é forte (Liu e Tsyvinski, 2021).</td></tr>
+<tr><td style="font-weight: 500">Derivativos e alavancagem</td><td style="text-align: right">10%</td><td style="text-align: right">20%</td><td>Funding dos perpétuos, open interest em 24h contra o preço, contas compradas/vendidas, posição dos maiores traders, fluxo agressor e liquidações (Gate.io)</td><td>Em cripto, boa parte do movimento de curto prazo vem da alavancagem: funding alto e multidão comprada antecedem liquidações em cascata. Funding e proporção de contas são lidos de forma contrária.</td></tr>
+<tr><td style="font-weight: 500">Liquidez</td><td style="text-align: right">10%</td><td style="text-align: right">20%</td><td>Volume em 24h, volume / market cap, exchanges que listam e concentração do volume (nos 100 maiores mercados do token); spread, profundidade a 1% e pressão do livro de ofertas (1.000 ofertas por lado; se não alcançarem 1% do preço, o critério fica fora)</td><td>Pouca liquidez facilita manipulação e torna a saída cara.</td></tr>
+<tr><td style="font-weight: 500">Oferta e tokenomics</td><td style="text-align: right">10%</td><td style="text-align: right">0%</td><td>Circulante / total, FDV / market cap, desbloqueios em 30 dias (calendário cadastrado)</td><td>Em estudo com 16 mil desbloqueios, 90% pressionaram o preço, com queda começando até 30 dias antes; acima de 5% da oferta o efeito pesa.</td></tr>
+<tr><td style="font-weight: 500">Fundamentos do protocolo</td><td style="text-align: right">5%</td><td style="text-align: right">0%</td><td>Receita anualizada, market cap / receita, TVL e sua variação em 90 dias</td><td>Mede se há uso real pagando taxas. Tokens sem receita própria (BTC) não têm este pilar.</td></tr>
+<tr><td style="font-weight: 500">Sentimento e atenção</td><td style="text-align: right">10%</td><td style="text-align: right">5%</td><td>Fear &amp; Greed do mercado cripto (leitura contrária, limitado a 35–65); notícias em 7 dias contra o ritmo de 30 (40–60); tom das manchetes (35–65)</td><td>A atenção dos investidores ajuda a prever retornos de cripto (Liu e Tsyvinski, 2021), mas é um sinal ruidoso: entra contido.</td></tr>
+<tr><td style="font-weight: 500">Ambiente macro</td><td style="text-align: right">15%</td><td style="text-align: right">10%</td><td>Estoque de stablecoins em 3 meses (peso 2), M2 dos EUA, DXY, juro real dos EUA, Fed, VIX</td><td>O bitcoin acompanhou a liquidez global (M2) com cerca de 3 meses de defasagem e anda contra o dólar; a ligação enfraqueceu em 2025, por isso as stablecoins, que medem o dinheiro dentro do ecossistema, pesam mais.</td></tr>
+</tbody>
+</table>
+</div>
+
+<section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px">
+<div class="card" style="display: flex; flex-direction: column; gap: 8px">
+<p class="lbl">Travas · ações</p>
+<ul class="li">
+<li>Volume médio abaixo de R$ 1 mi/dia (B3) ou US$ 5 mi/dia (EUA)</li>
+<li>Dívida líquida / EBITDA acima de 4× (empresas não financeiras)</li>
+<li>Piotroski F-score de 0 a 2 (quando só 7 ou 8 dos 9 testes têm dados, o resultado é reescalado para a base 9)</li>
+<li>Menos de 6 meses de histórico: sem nota de tendência</li>
+<li>Swing: preço abaixo da MM200 com momento de 12 meses negativo</li>
+<li>Aviso (não trava): resultado trimestral nos próximos 5 dias úteis</li>
+</ul>
+</div>
+<div class="card" style="display: flex; flex-direction: column; gap: 8px">
+<p class="lbl">Travas · cripto</p>
+<ul class="li">
+<li>Volume abaixo de US$ 1 mi em 24h</li>
+<li>Desbloqueio de 5% ou mais da oferta circulante nos próximos 30 dias</li>
+<li>FDV acima de 5× o market cap</li>
+<li>Listado em menos de 3 exchanges</li>
+<li>Menos de 6 meses de histórico: sem nota de tendência</li>
+</ul>
+</div>
+<div class="card" style="display: flex; flex-direction: column; gap: 8px">
+<p class="lbl">Bancos e seguradoras · modelo próprio</p>
+<ul class="li">
+<li>Não usam EBITDA nem dívida líquida / EBITDA</li>
+<li>Valor: P/L e P/VP</li>
+<li>Qualidade: ROE e índice de eficiência</li>
+<li>Saúde: Índice de Basileia, inadimplência acima de 90 dias e cobertura</li>
+<li>Disponibilidade gratuita desses dados ainda a validar</li>
+</ul>
+</div>
+</section>
+
+<div class="card" style="display: flex; flex-direction: column; gap: 8px">
+<p class="lbl">De onde vêm os balanços</p>
+<ul class="li">
+<li>EUA: números entregues à SEC em formato XBRL (10-K e 10-Q), somando os últimos 12 meses a partir dos trimestres. Atualiza quando a empresa entrega o 10-Q, de dias a semanas depois do comunicado de resultado.</li>
+<li>B3: demonstrações da CVM (DFP anual e ITR trimestral), de preferência consolidadas, baixadas todo dia útil do Portal de Dados Abertos pelo robô do GitHub. A dívida inclui arrendamentos (IFRS 16), como a empresa apresenta no balanço; nos EUA, a dívida não inclui arrendamentos. Em empresas com mais de uma classe de ação, o valor de mercado usa o preço do ticker consultado para todas as classes.</li>
+<li>Empresas estrangeiras que reportam em IFRS (formulário 20-F) e bancos ainda não têm todos os pilares.</li>
+</ul>
+</div>
+
+<div class="card" style="display: flex; flex-direction: column; gap: 8px">
+<p class="lbl">Valuation intrínseco (EUA)</p>
+<ul class="li">
+<li><b>DCF reverso:</b> calcula que crescimento anual do fluxo de caixa livre, por 5 anos e convergindo para a perpetuidade até o 10º, justifica o preço de hoje. Compara com o crescimento de receita que a empresa entregou (o menor entre 3 e 5 anos, limitado a 35%). Preço que pressupõe mais do que a empresa entrega pontua mal.</li>
+<li><b>Três cenários:</b> pessimista, base e otimista, com preço justo por ação e diferença para o preço atual. Taxa de desconto = Treasury de 10 anos + 5 p.p.; perpetuidade de 2,5%. Desconto, crescimento e perpetuidade podem ser ajustados na tela.</li>
+<li><b>Margem normalizada:</b> a margem de caixa usada nunca passa da média entre a atual e a mediana de 5 anos. Em semicondutores com margem muito instável (oscilação acima de 35 p.p. ou ano negativo), usa a mediana de 5 anos e limita o crescimento de referência a 20%: o pico do ciclo não vira premissa de 10 anos.</li>
+<li>Desdobramentos de ações são detectados nos relatórios da SEC e ajustados antes de comparar múltiplos históricos e diluição.</li>
+</ul>
+</div>
+
+<div class="card" style="display: flex; flex-direction: column; gap: 8px">
+<p class="lbl">Ferramentas para tecnologia (EUA)</p>
+<ul class="li">
+<li>Valem para semicondutores, software e internet e hardware, identificados pelo código de setor da SEC. Os critérios abaixo entram nos pilares existentes, sem mudar os pesos dos pilares.</li>
+<li><b>Valor:</b> preço sobre receita e P/L contra o próprio histórico de 5 anos (20 trimestres). Corrige o viés das faixas fixas, que puniriam qualquer empresa de crescimento. Em semicondutores com margem bruta no pico de 5 anos, o P/L histórico vale no máximo 55 e meio peso: lucro no topo do ciclo faz o P/L parecer baixo (armadilha clássica de memória e equipamentos).</li>
+<li><b>Qualidade:</b> Regra dos 40 (crescimento da receita mais margem de fluxo de caixa livre); margem bruta contra 12 meses antes (poder de preço e sinal de virada do ciclo); intensidade de P&amp;D (Chan, Lakonishok e Sougiannis, 2001).</li>
+<li><b>Saúde:</b> estoque crescendo mais que a receita, primeiro sinal de excesso no ciclo de chips (Thomas e Zhang, 2002); diluição por emissão de ações e remuneração em ações (Pontiff e Woodgate, 2008).</li>
+<li><b>Tendência:</b> ciclo do setor pelo índice de referência (SOX, IGV ou Nasdaq-100) contra a MM200, e força relativa da ação contra o setor em 6 meses (momento de indústria, Moskowitz e Grinblatt, 1999).</li>
+<li>Comparação com pares: tabela com crescimento, margens, Regra dos 40, múltiplos, valuation histórico, P&amp;D, diluição e nota de cada empresa; a lista de pares é editável.</li>
+</ul>
+</div>
+
+<div class="card" style="display: flex; flex-direction: column; gap: 8px">
+<p class="lbl">Sinais da carteira</p>
+<ul class="li">
+<li><b>Buy and hold.</b> Revisar a tese: trava acionada ou nota B&amp;H abaixo de 40 por 2 meses. Atenção: nota abaixo de 40 há menos tempo. Rebalancear: ativo acima do seu limite de peso. Pode reforçar: nota 65 ou mais com pelo menos 75% do peso coberto por dados, e preço abaixo do seu preço médio ou 8% abaixo da máxima de 3 meses. Nos demais casos, Manter.</li>
+<li>No buy and hold, queda de preço sozinha nunca gera sinal de venda: a saída vem dos fundamentos.</li>
+<li><b>Swing trade.</b> Stop atingido, alvo atingido, trava do swing (abaixo da MM200 com momento negativo) ou veredito técnico diário de venda.</li>
+<li>Os sinais são alertas por regras fixas, não recomendação. As compras ficam guardadas só no seu navegador.</li>
+</ul>
+</div>
+
+<div class="card" style="display: flex; flex-direction: column; gap: 8px">
+<p class="lbl">Limites desta nota</p>
+<ul class="li">
+<li>No ambiente macro, a direção de cada critério segue os estudos citados; os limites de cada faixa (por exemplo, o que é "juro real alto") são calibração nossa e ficam todos em macro.js.</li>
+<li>Pesos e limites das travas são convenções iniciais; o backtest da fase 2 vai testá-los antes de qualquer uso com dinheiro.</li>
+<li>Dados gratuitos chegam com atraso e podem faltar; a ficha mostra quantos critérios foram usados.</li>
+<li>Referências de preço (Bazin, Graham) aparecem na ficha como régua, mas não entram na nota.</li>
+<li>A nota é diagnóstico por critérios, não recomendação de compra ou venda: a decisão é sempre sua.</li>
+</ul>
+</div>
+</div>
+</body>
+</html>
