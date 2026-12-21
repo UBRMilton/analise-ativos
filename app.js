@@ -239,13 +239,47 @@
     }
     d.tech = { setor, tec, hist, ciclo: cic, indice: idx, criteriosLista: lista, pares: ler('pares:' + setor, S.pares) };
   }
+  // CoinGecko direto do navegador: a consulta sai do IP de quem usa o site, que a CoinGecko aceita, enquanto os IPs
+  // compartilhados da Cloudflare costumam levar 429. Mesmo formato das rotas /cripto/busca e /cripto/info do Worker.
+  const CG = 'https://api.coingecko.com/api/v3';
+  async function cgDireto(caminho) {
+    const r = await fetch(CG + caminho);
+    if (!r.ok) throw new Error('CoinGecko respondeu ' + r.status);
+    return r.json();
+  }
+  async function buscaCripto(q) {
+    try { return await api('/cripto/busca?q=' + encodeURIComponent(q)); } catch (e) {
+      const j = await cgDireto('/search?query=' + encodeURIComponent(q));
+      return { fonte: 'CoinGecko', moedas: (j.coins || []).slice(0, 8).map(c => ({ id: c.id, nome: c.name, simbolo: c.symbol, rank: c.market_cap_rank })) };
+    }
+  }
+  async function infoCripto(id) {
+    try { return await api('/cripto/info?id=' + encodeURIComponent(id)); } catch (e) {
+      const j = await cgDireto(`/coins/${encodeURIComponent(id)}?localization=false&tickers=true&community_data=false&developer_data=false`);
+      const md = j.market_data || {}, tk = j.tickers || [];
+      const exchanges = new Set(tk.filter(t => !t.is_stale).map(t => t.market && t.market.identifier));
+      const vol = {};
+      for (const t of tk) { const ex = t.market && t.market.identifier; if (ex && t.converted_volume && t.converted_volume.usd) vol[ex] = (vol[ex] || 0) + t.converted_volume.usd; }
+      const vs = Object.values(vol), soma = vs.reduce((a, b) => a + b, 0);
+      const usd = o => o && o.usd;
+      return {
+        fonte: 'CoinGecko', id: j.id, nome: j.name, simbolo: String(j.symbol || '').toUpperCase(), categorias: j.categories || [], lancamento: j.genesis_date || null,
+        precoUsd: usd(md.current_price), variacao24h: md.price_change_percentage_24h, marketCap: usd(md.market_cap), fdv: usd(md.fully_diluted_valuation),
+        volume24h: usd(md.total_volume), ofertaCirculante: md.circulating_supply, ofertaTotal: md.total_supply, ofertaMaxima: md.max_supply,
+        exchanges: exchanges.size, maiorExchangePct: soma ? Math.max(...vs) / soma : null,
+        paresBinance: tk.filter(t => t.market && t.market.identifier === 'binance').map(t => t.base + t.target),
+      };
+    }
+  }
   async function analisarCripto(termo) {
-    const busca = await api('/cripto/busca?q=' + encodeURIComponent(termo.toLowerCase().trim()));
+    const q = termo.toLowerCase().trim();
+    // Sem busca nenhuma, o próprio termo vira o símbolo (BTC, SOL…)
+    const busca = await buscaCripto(q).catch(() => ({ moedas: /^[a-z0-9]{2,15}$/.test(q) ? [{ id: q, nome: q.toUpperCase(), simbolo: q }] : [] }));
     if (!busca.moedas.length) throw new Error('token não encontrado na CoinGecko');
     // Sem a CoinGecko (ela recusa parte das consultas vindas da Cloudflare sem chave), a análise segue com os
     // dados da Gate.io: preço e volume saem dos candles; valor de mercado e oferta ficam sem dado
     const m0 = busca.moedas[0];
-    const info = await api('/cripto/info?id=' + encodeURIComponent(m0.id)).catch(e => ({
+    const info = await infoCripto(m0.id).catch(e => ({
       semCoinGecko: String(e.message || e), id: m0.id, nome: m0.nome, simbolo: String(m0.simbolo || '').toUpperCase(), categorias: [],
       precoUsd: null, variacao24h: null, marketCap: null, fdv: null, volume24h: null, ofertaCirculante: null, ofertaTotal: null, ofertaMaxima: null,
       exchanges: null, maiorExchangePct: null, paresBinance: [],
