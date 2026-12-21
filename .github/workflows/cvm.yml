@@ -1,0 +1,35 @@
+# Atualiza os balanços das empresas da B3 (dados/cvm/) todo dia útil, de graça, pelo GitHub Actions.
+# A CVM publica os arquivos de madrugada; roda às 11:43 UTC (8:43 em Brasília).
+name: Balanços CVM
+
+on:
+  schedule:
+    - cron: '43 11 * * 1-5'
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dados
+  cancel-in-progress: false
+
+jobs:
+  coletar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - name: Coletar balanços
+        run: python -I macro/coletar_cvm.py
+      - name: Gravar no repositório
+        run: |
+          git config user.name "coleta-cvm"
+          git config user.email "coleta-cvm@users.noreply.github.com"
+          git add dados/cvm
+          git diff --cached --quiet || git commit -m "Balanços CVM $(date -u +%F)"
+          git pull --rebase
+          git push
