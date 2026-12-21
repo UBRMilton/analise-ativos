@@ -8,7 +8,7 @@
   const ler = (k, padrao) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : padrao; } catch (e) { return padrao; } };
   const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sem armazenamento */ } };
 
-  const LISTA_PADRAO = { acao: ['PETR4', 'VALE3', 'ITUB4', 'WEGE3', 'BBAS3', 'AAPL', 'NVDA', 'MSFT'], cripto: ['BTC', 'ETH', 'SOL'] };
+  const LISTA_PADRAO = { acao: ['NVDA', 'AMD', 'MU', 'AVGO', 'MSFT', 'AAPL', 'MGLU3'], cripto: ['BTC', 'ETH', 'SOL'] };
   const NOMES_TF = { '15m': '15 min', '1h': '1 h', '4h': '4 h', '1D': 'diário', '1S': 'semanal', '1M': 'mensal' };
   const estado = {
     mercado: 'acao', ultimos: ler('ultimos', { acao: 'NVDA', cripto: 'BTC' }), tfs: ler('tfs', { acao: '1D', cripto: '4h' }), perfis: ler('perfis', { acao: 'hold', cripto: 'swing' }), tf: ler('tf', '1D'), tema: ler('tema', 'claro'),
@@ -242,13 +242,27 @@
   async function analisarCripto(termo) {
     const busca = await api('/cripto/busca?q=' + encodeURIComponent(termo.toLowerCase().trim()));
     if (!busca.moedas.length) throw new Error('token não encontrado na CoinGecko');
-    const info = await api('/cripto/info?id=' + encodeURIComponent(busca.moedas[0].id));
+    // Sem a CoinGecko (ela recusa parte das consultas vindas da Cloudflare sem chave), a análise segue com os
+    // dados da Gate.io: preço e volume saem dos candles; valor de mercado e oferta ficam sem dado
+    const m0 = busca.moedas[0];
+    const info = await api('/cripto/info?id=' + encodeURIComponent(m0.id)).catch(e => ({
+      semCoinGecko: String(e.message || e), id: m0.id, nome: m0.nome, simbolo: String(m0.simbolo || '').toUpperCase(), categorias: [],
+      precoUsd: null, variacao24h: null, marketCap: null, fdv: null, volume24h: null, ofertaCirculante: null, ofertaTotal: null, ofertaMaxima: null,
+      exchanges: null, maiorExchangePct: null, paresBinance: [],
+    }));
     const par = info.paresBinance.find(x => x === info.simbolo + 'USDT') || info.simbolo + 'USDT';
     if (!/^[A-Z0-9]{2,20}$/.test(par)) throw new Error('símbolo do token fora do padrão');
     const d = { tipo: 'cripto', ticker: info.simbolo, nome: info.nome, info, par, series: {}, moeda: 'US$', preco: info.precoUsd, variacao: info.variacao24h != null ? info.variacao24h / 100 : null };
     const [velas, h1] = await Promise.all([api(`/cripto/candles?par=${par}&intervalo=1d`), api(`/cripto/candles?par=${par}&intervalo=1h`).catch(() => null)]);
     if (h1) d.series['1h'] = h1.candles;
     d.series['1d'] = velas.candles; d.fonte = velas.fonte;
+    if (info.semCoinGecko) {
+      const c1 = h1 && h1.candles, cdd = velas.candles, n1 = c1 ? c1.c.length : 0;
+      d.preco = (c1 && c1.c[n1 - 1]) || cdd.c[cdd.c.length - 1];
+      // Volume só da Gate.io: fica no cabeçalho, mas não entra na nota (subestimaria a liquidez do mercado inteiro)
+      if (n1 > 24) { d.variacao = c1.c[n1 - 1] / c1.c[n1 - 25] - 1; info.volumeGate = c1.v.slice(-24).reduce((a, v) => a + v, 0); }
+      info.precoUsd = d.preco;
+    }
     d.desbloqueios = await TOK.carregar(info.simbolo, () => dadosSite('/desbloqueios'));
     d.subtitulo = 'Cripto · ' + velas.fonte;
     d.tv = (velas.fonte === 'Binance' ? 'BINANCE:' : 'GATEIO:') + par;
@@ -437,8 +451,9 @@
     $('cabVar').innerHTML = d.variacao == null ? '' : `<span class="${d.variacao >= 0 ? 'c-alta' : 'c-baixa'}">${d.variacao >= 0 ? '+' : ''}${fmt(d.variacao * 100)}%</span> <span class="mut" style="font-family:Inter">${d.tipo === 'cripto' ? '24h' : 'dia'}</span>`;
     const ult = Math.min(d.tipo === 'cripto' ? 365 : 252, n);
     const max52 = Math.max(...cd.h.slice(-ult)), min52 = Math.min(...cd.l.slice(-ult));
-    const giro = d.tipo === 'acao' ? cd.c.slice(-20).reduce((a, c, i) => a + c * cd.v.slice(-20)[i], 0) / 20 : d.info.volume24h;
-    $('cabStat').innerHTML = `52 sem. <span class="num">${fmt(min52, casas)} – ${fmt(max52, casas)}</span> · ${d.tipo === 'acao' ? 'giro 20d' : 'vol. 24h'} <span class="num">${d.moeda} ${M.abreviar(giro || 0)}</span>` + (d.tipo === 'cripto' ? ` · cap. <span class="num">US$ ${M.abreviar(d.info.marketCap || 0)}</span>` : '');
+    const giro = d.tipo === 'acao' ? cd.c.slice(-20).reduce((a, c, i) => a + c * cd.v.slice(-20)[i], 0) / 20 : d.info.volume24h ?? d.info.volumeGate;
+    const rotGiro = d.tipo === 'acao' ? 'giro 20d' : d.info.volume24h == null && d.info.volumeGate != null ? 'vol. 24h na Gate.io' : 'vol. 24h';
+    $('cabStat').innerHTML = `52 sem. <span class="num">${fmt(min52, casas)} – ${fmt(max52, casas)}</span> · ${rotGiro} <span class="num">${giro == null ? '—' : d.moeda + ' ' + M.abreviar(giro)}</span>` + (d.tipo === 'cripto' ? (d.info.marketCap ? ` · cap. <span class="num">US$ ${M.abreviar(d.info.marketCap)}</span>` : ' · <span class="mut" title="A CoinGecko não respondeu: valor de mercado, oferta e tokenomics ficam sem dado nesta consulta">sem dados da CoinGecko</span>') : '');
     $('cabStat').title = 'Fonte: ' + d.fonte + (d.atualizado ? ' · ' + new Date(d.atualizado * 1000).toLocaleString('pt-BR') : '');
     $('linkTv').href = 'https://www.tradingview.com/chart/?symbol=' + encodeURIComponent(d.tv);
     document.title = d.ticker + ' · Análise de ativos';
