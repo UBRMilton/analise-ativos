@@ -1,5 +1,4 @@
-// Endereço do seu Worker na Cloudflare (aparece depois que você cria o Worker).
-// Exemplo: https://analise-ativos.seu-usuario.workers.dev
+// Endereço do seu Worker na Cloudflare
 window.CONFIG = {
-  WORKER_URL: 'https://COLE-AQUI-O-ENDERECO-DO-WORKER.workers.dev',
+  WORKER_URL: 'https://analise-ativos.ubrmilton.workers.dev',
 };
