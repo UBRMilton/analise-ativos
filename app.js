@@ -50,7 +50,7 @@
     if (!res || !res.timestamp) throw new Error((j.chart && j.chart.error && j.chart.error.description) || 'Ativo não encontrado no Yahoo Finance');
     const q = res.indicators.quote[0], out = { t: [], o: [], h: [], l: [], c: [], v: [] };
     res.timestamp.forEach((t, i) => {
-      if (q.close[i] == null || q.open[i] == null) return; // pula dias sem negociação
+      if (!(q.close[i] > 0 && q.open[i] > 0 && q.high[i] > 0 && q.low[i] > 0)) return; // pula dias sem negociação e a vela zerada que o Yahoo cria antes da abertura
       out.t.push(t); out.o.push(q.open[i]); out.h.push(q.high[i]); out.l.push(q.low[i]); out.c.push(q.close[i]); out.v.push(q.volume[i] || 0);
     });
     const dividendos = res.events && res.events.dividends ? Object.values(res.events.dividends).map(d => ({ t: d.date, valor: d.amount })) : [];

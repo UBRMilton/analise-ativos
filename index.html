@@ -229,6 +229,8 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 .rgr text{font:10.5px var(--mono);fill:var(--suave)}
 .rgr .rg{stroke:var(--linha);stroke-dasharray:none;opacity:1}.rgr .rz{stroke:var(--suave);stroke-dasharray:none;opacity:.6}
 .rgr .ca{fill:var(--azul)}.rgr .cb{fill:var(--baixa);opacity:.75}.rgr .col:hover rect:first-child{fill:var(--t-neutro)}
+.rgr .cc{fill:var(--suave);opacity:.45}
+.t tr.lk{cursor:pointer}.t tr.lk:hover td{background:var(--t-neutro)}.t tr.lk td:first-child{color:var(--azul);font-weight:500}
 .r2{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
 @media (max-width:640px){.rks{grid-template-columns:1fr 1fr}.rk:nth-child(3){border-left:0}.rk:nth-child(n+3){border-top:1px solid var(--linha)}.r2{grid-template-columns:minmax(0,1fr)}}
 /* telas estreitas: veredito abaixo do gráfico */
@@ -258,7 +260,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
       <button type="button" data-perfil="swing">Swing trade</button>
       <button type="button" data-perfil="hold">Buy and hold</button>
     </div>
-    <button type="button" class="btn" id="abrirRobo">Robô</button>
+    <button type="button" class="btn" id="abrirRobo">Robôs</button>
     <button type="button" class="btn" id="abrirRanking">Ranking</button>
     <button type="button" class="btn" id="abrirCarteira">Carteira</button>
     <button type="button" class="btn" id="tema" aria-pressed="false">Tema escuro</button>
@@ -343,10 +345,9 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
   </section>
 <p class="aviso">Leituras clássicas dos indicadores e nota por critérios: diagnóstico, não recomendação de investimento. Cotações com atraso. Gráficos: TradingView Lightweight Charts. <a href="metodologia.html">Como a nota é calculada</a></p>
 
-<dialog id="dlgRobo" aria-label="Robô de cripto, dinheiro fictício">
+<dialog id="dlgRobo" aria-label="Robôs de cripto, dinheiro fictício">
   <div class="dlg-cab">
-    <span class="ct">Robô de cripto</span>
-    <div class="seg" role="group" aria-label="Robô"><button type="button" data-robo="dt">Queda súbita</button><button type="button" data-robo="panico">Pânico</button></div>
+    <button type="button" class="btn" id="roboVoltar" hidden>‹ Placar</button><span class="ct" id="roboNome">Robôs de cripto</span>
     <span class="tag t-neutro so-largo" style="margin-left:0">Dinheiro fictício</span>
     <span id="roboInfo" class="mut" style="font-size:11px"></span>
     <button type="button" class="btn" id="roboFechar" style="margin-left:auto">Fechar</button>
