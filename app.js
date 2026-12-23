@@ -50,8 +50,15 @@
     if (!res || !res.timestamp) throw new Error((j.chart && j.chart.error && j.chart.error.description) || 'Ativo não encontrado no Yahoo Finance');
     const q = res.indicators.quote[0], out = { t: [], o: [], h: [], l: [], c: [], v: [] };
     res.timestamp.forEach((t, i) => {
-      if (!(q.close[i] > 0 && q.open[i] > 0 && q.high[i] > 0 && q.low[i] > 0)) return; // pula dias sem negociação e a vela zerada que o Yahoo cria antes da abertura
-      out.t.push(t); out.o.push(q.open[i]); out.h.push(q.high[i]); out.l.push(q.low[i]); out.c.push(q.close[i]); out.v.push(q.volume[i] || 0);
+      const c = q.close[i], ant = out.c[out.c.length - 1];
+      if (!(c > 0)) return; // pula dias sem negociação
+      if (!(q.open[i] > 0 && q.high[i] > 0 && q.low[i] > 0)) {
+        // Depois do pregão, o Yahoo às vezes entrega o dia só com o fechamento: a vela vai do fechamento anterior ao atual
+        if (i !== res.timestamp.length - 1 || !ant) return;
+        out.t.push(t); out.o.push(ant); out.h.push(Math.max(ant, c)); out.l.push(Math.min(ant, c)); out.c.push(c); out.v.push(q.volume[i] || 0);
+        return;
+      }
+      out.t.push(t); out.o.push(q.open[i]); out.h.push(q.high[i]); out.l.push(q.low[i]); out.c.push(c); out.v.push(q.volume[i] || 0);
     });
     const dividendos = res.events && res.events.dividends ? Object.values(res.events.dividends).map(d => ({ t: d.date, valor: d.amount })) : [];
     const m = res.meta;
