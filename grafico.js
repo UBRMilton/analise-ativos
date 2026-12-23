@@ -39,6 +39,78 @@
     return `${p.year}${p.month}${p.day}:${+p.hour * 60 + +p.minute >= 13 * 60 + 30 ? 1 : 0}`;
   };
 
+  // ---------- Régua: variação entre dois pontos do gráfico ----------
+  // Desenhada como "primitive" da biblioteca: acompanha zoom, rolagem e escala logarítmica sozinha.
+  function criarRegua(chart, serie, dados, casas, aoMudar) {
+    let ligada = false, a = null, b = null, fixa = false, pedir = () => {};
+    const AZUL = '31,78,121', VERM = '200,66,63';
+    const texto = () => {
+      const d = dados(), dif = b.p - a.p, pct = a.p ? (b.p / a.p - 1) * 100 : 0, n = Math.abs(b.i - a.i), s = Math.abs(d.t[b.i] - d.t[a.i]), sin = x => x > 0 ? '+' : x < 0 ? '−' : '';
+      const dias = Math.floor(s / 86400), horas = Math.floor(s % 86400 / 3600), min = Math.round(s % 3600 / 60);
+      const tempo = dias >= 1 ? `${fmtN(dias, 0)} ${dias === 1 ? 'dia' : 'dias'}${dias < 5 && horas ? ` ${horas} h` : ''}` : horas ? `${horas} h${min ? ` ${min} min` : ''}` : `${min} min`;
+      return [`${sin(pct)}${fmtN(Math.abs(pct))}%  (${sin(dif)}${fmtN(Math.abs(dif), casas())})`, `${n} ${n === 1 ? 'candle' : 'candles'} · ${tempo}`];
+    };
+    const desenho = { draw: alvo => alvo.useMediaCoordinateSpace(({ context: c, mediaSize: t }) => {
+      if (!a) return;
+      if (!b) { // só o início marcado
+        const x = chart.timeScale().logicalToCoordinate(a.i), y = serie.priceToCoordinate(a.p); if (x == null || y == null) return;
+        c.save(); c.fillStyle = `rgb(${AZUL})`; c.strokeStyle = '#FFFFFF'; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, 5, 0, 2 * Math.PI); c.fill(); c.stroke(); c.restore();
+        return;
+      }
+      const ts = chart.timeScale(), x1 = ts.logicalToCoordinate(a.i), x2 = ts.logicalToCoordinate(b.i), y1 = serie.priceToCoordinate(a.p), y2 = serie.priceToCoordinate(b.p);
+      if ([x1, x2, y1, y2].some(v => v == null)) return;
+      const cor = b.p >= a.p ? AZUL : VERM, xm = (x1 + x2) / 2, ym = (y1 + y2) / 2;
+      c.save();
+      c.fillStyle = `rgba(${cor},.13)`; c.fillRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
+      c.strokeStyle = `rgb(${cor})`; c.lineWidth = 1; c.beginPath();
+      c.moveTo(Math.min(x1, x2), y1); c.lineTo(Math.max(x1, x2), y1); c.moveTo(Math.min(x1, x2), y2); c.lineTo(Math.max(x1, x2), y2);
+      c.moveTo(x1, ym); c.lineTo(x2, ym); c.moveTo(xm, y1); c.lineTo(xm, y2);
+      const sy = Math.sign(y2 - y1), sx = Math.sign(x2 - x1);
+      if (sy) { c.moveTo(xm - 4, y2 - 6 * sy); c.lineTo(xm, y2); c.lineTo(xm + 4, y2 - 6 * sy); }
+      if (sx) { c.moveTo(x2 - 6 * sx, ym - 4); c.lineTo(x2, ym); c.lineTo(x2 - 6 * sx, ym + 4); }
+      c.stroke();
+      const [l1, l2] = texto(), f1 = '600 12px Inter, system-ui, sans-serif', f2 = '11px Inter, system-ui, sans-serif';
+      c.font = f1; const w1 = c.measureText(l1).width; c.font = f2; const w = Math.max(w1, c.measureText(l2).width) + 16, h = 36;
+      // rótulo depois da ponta da medida, sempre dentro do gráfico
+      let ly = y2 <= y1 ? y2 - h - 6 : y2 + 6; ly = Math.max(24, Math.min(t.height - h - 4, ly));
+      const lx = Math.max(4, Math.min(t.width - w - 4, xm - w / 2));
+      c.fillStyle = `rgb(${cor})`; c.beginPath(); if (c.roundRect) c.roundRect(lx, ly, w, h, 4); else c.rect(lx, ly, w, h); c.fill();
+      c.fillStyle = '#FFFFFF'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.font = f1; c.fillText(l1, lx + w / 2, ly + 12); c.font = f2; c.fillText(l2, lx + w / 2, ly + 26);
+      c.restore();
+    }) };
+    const vista = { zOrder: () => 'top', renderer: () => desenho };
+    serie.attachPrimitive({ attached: p => { pedir = p.requestUpdate; }, detached: () => {}, updateAllViews: () => {}, paneViews: () => [vista] });
+    // Ponto do cursor: candle mais próximo; o preço gruda na abertura, máxima, mínima ou fechamento a até 8 px
+    function ponto(p) {
+      const d = dados(); if (!p || !p.point || !d) return null;
+      const lg = chart.timeScale().coordinateToLogical(p.point.x), bruto = serie.coordinateToPrice(p.point.y);
+      if (lg == null || bruto == null) return null;
+      const i = Math.max(0, Math.min(d.c.length - 1, Math.round(lg))); let melhor = bruto, dist = 8;
+      for (const v of [d.o[i], d.h[i], d.l[i], d.c[i]]) { const y = serie.priceToCoordinate(v); if (y != null && Math.abs(y - p.point.y) <= dist) { dist = Math.abs(y - p.point.y); melhor = v; } }
+      return { i, p: melhor };
+    }
+    const avisa = () => aoMudar && aoMudar({ ligada, passo: !ligada ? 0 : !a ? 1 : !fixa ? 2 : 3, texto: a && b ? texto() : null });
+    chart.subscribeClick(p => {
+      const atalho = p && p.sourceEvent && p.sourceEvent.shiftKey;
+      if (!ligada && !atalho) return;
+      const q = ponto(p); if (!q) return;
+      if (!ligada) { ligada = true; a = q; b = null; fixa = false; }
+      else if (!a || fixa) { a = q; b = null; fixa = false; }
+      else { b = q; fixa = true; }
+      pedir(); avisa();
+    });
+    chart.subscribeCrosshairMove(p => {
+      if (!ligada || !a || fixa || !p || !p.sourceEvent) return;
+      const q = ponto(p); if (q) { b = q; pedir(); }
+    });
+    return {
+      ligar: v => { ligada = !!v; a = b = null; fixa = false; pedir(); avisa(); },
+      ligada: () => ligada,
+      limpar: () => { a = b = null; fixa = false; pedir(); avisa(); },
+    };
+  }
+
   function criar(els) {
     const estado = { casas: 2, intradiario: false, opcoes: {}, rotulo: '', tema: TEMAS.claro };
     const base = {
@@ -116,7 +188,9 @@
       cruzando = false;
     }));
 
+    const regua = criarRegua(principal, s.velas, () => serieAtual, () => estado.casas, els.aoMedir);
     function carregar(cd, cfg, ind) {
+      if (cfg.rotulo !== estado.rotulo) regua.limpar(); // trocou de ativo ou de período
       estado.intradiario = cfg.intradiario; estado.casas = cfg.casas; estado.rotulo = cfg.rotulo;
       const tempos = cd.t.map(t => estado.intradiario ? t + FUSO : t);
       serieAtual = { ...cd, tempos, ind, indice: new Map(tempos.map((t, i) => [t, i])) };
@@ -190,7 +264,7 @@
       if (serieAtual) { marcadores(); legenda(null); }
     }
     return {
-      carregar, opcoes, tema,
+      carregar, opcoes, tema, regua,
       ajustar: () => principal.timeScale().fitContent(),
       aoMudarFaixa: cb => ouvRange.push(cb), aoMoverCursor: cb => ouvCursor.push(cb),
       faixa: () => ultimaFaixa,

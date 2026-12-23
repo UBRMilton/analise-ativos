@@ -68,6 +68,7 @@ a{color:var(--azul)}
 .barra{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:4px 6px;border-bottom:1px solid var(--borda)}
 .chip{height:22px;border:1px solid var(--borda);border-radius:11px;background:var(--cartao);padding:0 6px;cursor:pointer;font-size:11px;display:inline-flex;align-items:center;gap:4px}
 .chip[aria-pressed=true]{border-color:var(--azul);background:var(--t-neutro);color:var(--azul);font-weight:500}
+.dica-regua{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);z-index:4;padding:3px 9px;border:1px solid var(--borda);border-radius:4px;background:var(--cartao);font-size:11px;white-space:nowrap;pointer-events:none}
 .chip i{width:8px;height:3px;border-radius:2px;display:inline-block}
 .barra .seg button{height:22px;padding:0 7px}
 .graf{position:relative;flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
@@ -236,6 +237,8 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 /* telas estreitas: veredito abaixo do gráfico */
 @media (max-width:860px){.linha1{grid-template-columns:minmax(0,1fr);height:auto}.graf-c{height:400px}.noticias-c{height:auto;max-height:420px}}
 @media (max-width:640px){#ativo{width:100px}.ativo-info{margin-left:0;flex-wrap:wrap;white-space:normal}}
+.btn,.seg button{white-space:nowrap}.fita>*,#lista>*{flex:0 0 auto}
+@media (max-width:640px){.direita{margin-left:0;flex-wrap:wrap}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -292,11 +295,13 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
       <button type="button" class="chip" data-op="macd">MACD</button>
       <button type="button" class="chip" data-op="sinais">Sinais</button>
       <button type="button" class="chip" data-op="log" title="Escala logarítmica: melhor para ver décadas de histórico">Log</button>
+      <button type="button" class="chip" id="regua" aria-pressed="false" title="Medir a variação entre dois pontos. No computador, Shift + clique também liga a régua; Esc apaga.">Régua</button>
       <button type="button" class="chip" id="ajustar" title="Mostrar todo o histórico">Tudo</button>
       <a id="linkTv" class="mut" style="margin-left:auto;font-size:11px" target="_blank" rel="noopener" title="Abrir no TradingView">TV ↗</a>
     </div>
     <div class="graf">
       <div class="legenda" id="leg"></div>
+      <div class="dica-regua" id="dicaRegua" role="status" hidden></div>
       <div id="g-principal" role="img" aria-label="Gráfico de candles com médias e volume"></div>
       <div class="sub" id="caixaIfr"><span id="legIfr"></span><div id="g-ifr" role="img" aria-label="IFR de 14 períodos"></div></div>
       <div class="sub" id="caixaMacd"><span id="legMacd"></span><div id="g-macd" role="img" aria-label="MACD 12, 26, 9"></div></div>

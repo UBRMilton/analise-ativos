@@ -532,7 +532,12 @@
   let grafico = null;
   function garantirGrafico() {
     if (grafico) return;
-    grafico = G.criar({ principal: $('g-principal'), ifr: $('g-ifr'), macd: $('g-macd'), legenda: $('leg'), legIfr: $('legIfr'), legMacd: $('legMacd'), caixaIfr: $('caixaIfr'), caixaMacd: $('caixaMacd') });
+    grafico = G.criar({ principal: $('g-principal'), ifr: $('g-ifr'), macd: $('g-macd'), legenda: $('leg'), legIfr: $('legIfr'), legMacd: $('legMacd'), caixaIfr: $('caixaIfr'), caixaMacd: $('caixaMacd'), aoMedir: r => {
+      $('regua').setAttribute('aria-pressed', String(r.ligada));
+      const dica = ['', 'Régua: marque o início do movimento', 'Agora marque o fim', ''][r.passo];
+      $('dicaRegua').textContent = r.passo === 3 ? '' : dica; $('dicaRegua').hidden = !dica;
+      if (r.passo === 3) $('dicaRegua').setAttribute('aria-label', 'Variação medida: ' + r.texto.join(', '));
+    } });
     grafico.aoMudarFaixa(r => P.faixa(r));
     grafico.aoMoverCursor(i => P.cursor(i));
     grafico.tema(estado.tema);
@@ -752,6 +757,8 @@
   }));
   $('tema').addEventListener('click', () => { estado.tema = estado.tema === 'escuro' ? 'claro' : 'escuro'; gravar('tema', estado.tema); aplicarTema(); });
   $('ajustar').addEventListener('click', () => grafico && grafico.ajustar());
+  $('regua').addEventListener('click', () => grafico && grafico.regua.ligar(!grafico.regua.ligada()));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && grafico && grafico.regua.ligada() && !document.querySelector('dialog[open]')) grafico.regua.ligar(false); });
   $('form').addEventListener('submit', e => { e.preventDefault(); carregar(); });
   $('lista').addEventListener('click', e => {
     const ir = e.target.closest('[data-ir]'), rem = e.target.closest('[data-rem]');
