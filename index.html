@@ -224,6 +224,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 .rk b{font-size:17px;font-weight:500}
 .rt{margin:12px 0 4px;font-size:12px}.rt .mut{font-weight:400;margin-left:4px;font-size:11px}
 .rv{margin:0;font-size:12px}
+@media (max-width:640px){.so-largo,#roboInfo{display:none}}
 .rgr svg{display:block;width:100%;height:auto}
 .rgr text{font:10.5px var(--mono);fill:var(--suave)}
 .rgr .rg{stroke:var(--linha);stroke-dasharray:none;opacity:1}.rgr .rz{stroke:var(--suave);stroke-dasharray:none;opacity:.6}
@@ -344,7 +345,9 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 
 <dialog id="dlgRobo" aria-label="Robô de cripto, dinheiro fictício">
   <div class="dlg-cab">
-    <span class="ct">Robô de cripto</span><span class="tag t-neutro" style="margin-left:0">Dinheiro fictício</span>
+    <span class="ct">Robô de cripto</span>
+    <div class="seg" role="group" aria-label="Robô"><button type="button" data-robo="dt">Queda súbita</button><button type="button" data-robo="panico">Pânico</button></div>
+    <span class="tag t-neutro so-largo" style="margin-left:0">Dinheiro fictício</span>
     <span id="roboInfo" class="mut" style="font-size:11px"></span>
     <button type="button" class="btn" id="roboFechar" style="margin-left:auto">Fechar</button>
   </div>
