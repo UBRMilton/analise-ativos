@@ -216,6 +216,20 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 #erro{color:var(--baixa);margin:0;padding:3px 10px;background:var(--cartao)}#erro:empty,#status:empty{display:none}
 #status{margin:0;padding:3px 10px;background:var(--cartao)}
 .aviso{font-size:10.5px;color:var(--suave);padding:3px 10px;flex:0 0 auto}
+/* robô simulado */
+.rav{margin:0 0 10px;padding:7px 10px;border:1px solid var(--borda);border-radius:5px;background:var(--t-neutro);font-size:12px}
+.rks{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--borda);border-radius:6px}
+.rk{padding:7px 10px;display:flex;flex-direction:column;gap:1px;font-size:11px}
+.rk+.rk{border-left:1px solid var(--linha)}
+.rk b{font-size:17px;font-weight:500}
+.rt{margin:12px 0 4px;font-size:12px}.rt .mut{font-weight:400;margin-left:4px;font-size:11px}
+.rv{margin:0;font-size:12px}
+.rgr svg{display:block;width:100%;height:auto}
+.rgr text{font:10.5px var(--mono);fill:var(--suave)}
+.rgr .rg{stroke:var(--linha);stroke-dasharray:none;opacity:1}.rgr .rz{stroke:var(--suave);stroke-dasharray:none;opacity:.6}
+.rgr .ca{fill:var(--azul)}.rgr .cb{fill:var(--baixa);opacity:.75}.rgr .col:hover rect:first-child{fill:var(--t-neutro)}
+.r2{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
+@media (max-width:640px){.rks{grid-template-columns:1fr 1fr}.rk:nth-child(3){border-left:0}.rk:nth-child(n+3){border-top:1px solid var(--linha)}.r2{grid-template-columns:minmax(0,1fr)}}
 /* telas estreitas: veredito abaixo do gráfico */
 @media (max-width:860px){.linha1{grid-template-columns:minmax(0,1fr);height:auto}.graf-c{height:400px}.noticias-c{height:auto;max-height:420px}}
 @media (max-width:640px){#ativo{width:100px}.ativo-info{margin-left:0;flex-wrap:wrap;white-space:normal}}
@@ -243,6 +257,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
       <button type="button" data-perfil="swing">Swing trade</button>
       <button type="button" data-perfil="hold">Buy and hold</button>
     </div>
+    <button type="button" class="btn" id="abrirRobo">Robô</button>
     <button type="button" class="btn" id="abrirRanking">Ranking</button>
     <button type="button" class="btn" id="abrirCarteira">Carteira</button>
     <button type="button" class="btn" id="tema" aria-pressed="false">Tema escuro</button>
@@ -327,6 +342,14 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
   </section>
 <p class="aviso">Leituras clássicas dos indicadores e nota por critérios: diagnóstico, não recomendação de investimento. Cotações com atraso. Gráficos: TradingView Lightweight Charts. <a href="metodologia.html">Como a nota é calculada</a></p>
 
+<dialog id="dlgRobo" aria-label="Robô de cripto, dinheiro fictício">
+  <div class="dlg-cab">
+    <span class="ct">Robô de cripto</span><span class="tag t-neutro" style="margin-left:0">Dinheiro fictício</span>
+    <span id="roboInfo" class="mut" style="font-size:11px"></span>
+    <button type="button" class="btn" id="roboFechar" style="margin-left:auto">Fechar</button>
+  </div>
+  <div class="dlg-corpo" id="roboCorpo"></div>
+</dialog>
 <dialog id="dlgRanking" aria-label="Ranking por valor de mercado">
   <div class="dlg-cab">
     <span class="ct">Ranking por valor de mercado</span>
@@ -396,5 +419,6 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 <script src="cripto.js"></script>
 <script src="carteira.js"></script>
 <script src="app.js"></script>
+<script src="simulador.js"></script>
 </body>
 </html>

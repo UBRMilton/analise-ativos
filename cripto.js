@@ -13,14 +13,33 @@
   const soma = (a, k) => a.reduce((s, x) => s + (x[k] || 0), 0);
 
   // ---------- Derivativos e alavancagem ----------
+  // Funding (a cada 8h) comparado aos últimos 30 dias da própria moeda. Leitura contrária.
+  // Cuidado: 0,01% a cada 8h é o valor de repouso dos contratos (o juro-base), não sinal de excesso. O BTC passa
+  // boa parte do tempo parado nele, o que o deixa no topo do próprio percentil. Por isso "comprados demais" exige
+  // as duas coisas: acima do juro-base e raro para a moeda. O mesmo vale para baixo: negativo e raro.
+  function funding(dv) {
+    const fr8 = dv.funding * 8 / dv.intervaloH, base = dv.juroBase8h > 0 ? dv.juroBase8h : 0.0001;
+    const hist = (dv.fundingHist || []).map(x => x[1] * 8 / dv.intervaloH).filter(isFinite);
+    const h = dv.horas || [], n = h.length, oi = n >= 25 && h[n - 25].oi ? h[n - 1].oi / h[n - 25].oi - 1 : null;
+    const p = hist.length >= 60 ? hist.filter(x => x < fr8).length / hist.length : null; // parte dos 30 dias abaixo do atual
+    const acima = fr8 > base * 1.2, sobeOi = oi != null && oi > 0.03;
+    let r;
+    if (fr8 > 0.0005) r = [25, 'Comprados muito alavancados: risco de queda em cascata'];
+    else if (p == null) r = fr8 > 0.0002 ? [40, 'Comprados pagando acima do normal'] : fr8 < -0.0001 ? [65, 'Vendidos pagando: espaço para alta forçada (short squeeze)'] : [55, 'Alavancagem equilibrada'];
+    else if (acima && p >= 0.95) r = sobeOi ? [30, 'Raro para a moeda e com posições crescendo: comprados demais'] : [40, 'Raro para a moeda: comprados pagando caro'];
+    else if (fr8 > 0.0002) r = [42, 'Comprados pagando acima do juro-base'];
+    else if (fr8 < 0 && p <= 0.05) r = sobeOi ? [68, 'Raro para a moeda e com posições crescendo: vendidos demais'] : [62, 'Raro para a moeda: vendidos pagando caro'];
+    else r = [55, fr8 < 0 ? 'Negativo, mas comum para esta moeda' : fr8 > base * 0.8 ? 'No valor de repouso do contrato' : 'Dentro do normal da moeda'];
+    const ord = hist.slice().sort((x, y) => x - y), q = k => ord[Math.round(k * (ord.length - 1))];
+    const nota = `Leitura contrária: funding raro para a moeda mostra excesso de apostas alavancadas de um lado só. ${p == null ? 'Sem 30 dias de histórico: usa limites fixos.' : `Faixa comum em 30 dias (5% a 95%): ${f(q(0.05) * 100, 4)}% a ${f(q(0.95) * 100, 4)}%.`} O valor de repouso do contrato é ${f(base * 100, 2)}%.`;
+    const c = crit('Funding (a cada 8h)', `${f(fr8 * 100, 4)}% · ${pct(fr8 * 3 * 365, 0)} a.a.`, r[1], r[0], 1, nota);
+    if (p != null) c.faixa = `${f(q(0.05) * 100, 4)}% a ${f(q(0.95) * 100, 4)}%`;
+    return c;
+  }
   function derivativos(dv) {
     if (!dv || !dv.horas) return [crit('Derivativos', '—', 'Sem contrato perpétuo na Gate.io', null)];
     const h = dv.horas, n = h.length, out = [];
-    // Funding a cada 8 horas: positivo alto = comprados pagando caro para manter posição (multidão alavancada)
-    const fr8 = dv.funding * 8 / dv.intervaloH, anual = fr8 * 3 * 365;
-    out.push(crit('Funding (a cada 8h)', `${f(fr8 * 100, 4)}% · ${pct(anual, 0)} a.a.`,
-      fr8 > 0.0005 ? 'Comprados muito alavancados: risco de queda em cascata' : fr8 > 0.0002 ? 'Comprados pagando acima do normal' : fr8 < -0.0001 ? 'Vendidos pagando: espaço para alta forçada (short squeeze)' : 'Alavancagem equilibrada',
-      fr8 > 0.0005 ? 25 : fr8 > 0.0002 ? 40 : fr8 < -0.0001 ? 65 : 55, 1, 'Funding muito positivo mostra excesso de apostas alavancadas na alta, que costuma terminar em liquidações; leitura contrária'));
+    out.push(funding(dv));
     if (n >= 25) {
       const oi = h[n - 1].oi / h[n - 25].oi - 1, pr = h[n - 1].preco / h[n - 25].preco - 1;
       const [p, l] = oi > 0.03 && pr > 0.005 ? [65, 'Dinheiro novo entrando na alta'] : oi > 0.03 && pr < -0.005 ? [35, 'Vendidos abrindo posição na queda']
@@ -128,12 +147,12 @@
     let html = '';
     // Derivativos
     if (a.dv && a.dv.horas && a.dv.horas.length) {
-      const t = tagDe(a.critDv), fh = a.dv.fundingHist.map(x => x[1] * 8 / a.dv.intervaloH), oi = a.dv.horas.map(x => x.oi);
+      const t = tagDe(a.critDv), fh = a.dv.fundingHist.slice(-Math.round(720 / a.dv.intervaloH)).map(x => x[1] * 8 / a.dv.intervaloH), dias = Math.max(1, Math.round(fh.length * a.dv.intervaloH / 24)), oi = a.dv.horas.map(x => x.oi);
       const g = linha(oi);
-      html += `<article class="c fc fc-larga"><header class="ch"><span class="ct">Derivativos e alavancagem</span><span class="mut" style="font-size:10.5px">open interest ${usd(a.dv.horas[a.dv.horas.length - 1].oi)}</span><span class="tag ${t[0]}">${t[1]}</span></header>
-        <div class="cri-dois"><div><span class="mut cri-leg">funding, últimos 7 dias</span><div class="mini msp"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${colunas(fh, ['b-alta', 'b-baixa'])}</svg></div></div>
+      html += `<article class="c fc fc-larga"><header class="ch"><span class="ct">Derivativos e alavancagem</span><span class="mut" style="font-size:10.5px">open interest ${usd(a.dv.oiLado ?? a.dv.horas[a.dv.horas.length - 1].oi / 2)}</span><span class="tag ${t[0]}">${t[1]}</span></header>
+        <div class="cri-dois"><div><span class="mut cri-leg">funding, últimos ${dias} dias</span><div class="mini msp"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${colunas(fh, ['b-alta', 'b-baixa'])}</svg></div></div>
         <div><span class="mut cri-leg">open interest, 48h</span><div class="mini msp"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><polyline class="l-macro" points="${g.pol}"/></svg></div></div></div>
-        ${tabela(a.critDv)}</article>`;
+        ${tabela(a.critDv)}<p class="mut" style="font-size:10.5px;margin:2px 0 0">Funding: ${esc(a.critDv[0].leitura.toLowerCase())}${a.critDv[0].faixa ? ` · faixa comum em 30 dias: ${a.critDv[0].faixa}` : ''}</p></article>`;
     } else html += `<article class="c fc"><header class="ch"><span class="ct">Derivativos e alavancagem</span></header><p class="tx mtx">Sem contrato perpétuo deste token na Gate.io: sem dados de alavancagem.</p></article>`;
     // Livro
     if (a.lv) {

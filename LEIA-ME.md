@@ -1,4 +1,4 @@
-# Análise de ativos — versão 0.14
+# Análise de ativos — versão 0.16
 
 Site pessoal que dá a cada ação (B3 e EUA) ou criptomoeda uma nota de 0 a 100 por pilares,
 com travas de risco, gráfico do TradingView e notícias. Custo zero: GitHub Pages + GitHub Actions + Cloudflare Workers.
@@ -91,3 +91,14 @@ Observação: no endereço gratuito `*.workers.dev` a Cloudflare não guarda res
 2. Backtest para calibrar pesos e travas.
 
 Diagnóstico por critérios, não recomendação de investimento.
+
+## Robô simulado (dinheiro fictício)
+
+`robo/robo.js` é um segundo Worker, separado do Worker de dados. Ele acorda de hora em hora, lê preços públicos da
+Gate.io e registra compras e vendas fictícias. Não tem chave de corretora nem código para enviar ordens.
+
+1. Na Cloudflare, crie outro Worker (ex.: `robo-simulado`) e cole o conteúdo de `robo/robo.js`.
+2. Crie um namespace em **Storage & Databases → KV** e ligue-o ao Worker em **Settings → Bindings** com o nome `ROBO`.
+3. Em **Settings → Trigger Events**, adicione o Cron `1,31 * * * *` (o minuto 31 só age se o minuto 1 tiver falhado).
+4. Em **Variables**, crie `ORIGEM` com o endereço do seu site.
+5. Coloque o endereço do Worker em `ROBO_URL`, no `config.js`.

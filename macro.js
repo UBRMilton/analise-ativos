@@ -98,6 +98,21 @@
       texto: v > 30 ? 'Volatilidade implícita acima de 30: mercado em pânico, quedas bruscas e correlação alta entre ativos de risco.' : v > 22 ? 'Volatilidade acima do normal: o mercado está pagando caro por proteção.' : v >= 13 ? 'Volatilidade em nível normal: ambiente sem estresse.' : 'Volatilidade muito baixa: calmaria que às vezes antecede correções.',
       serie: recorte(s), data: d, fonte: s.fonte, url: s.url });
   }
+  // Curva do VIX: medo de 1 mês dividido pelo de 3 meses. Fica fora da nota de propósito. Nos dados da Cboe de
+  // 2009 a 2026, a curva invertida (acima de 1) veio com o dobro de oscilação no S&P 500 nos 21 pregões seguintes,
+  // mas com retorno médio maior, não menor. É um aviso de risco, não de direção.
+  function curvaVix(S, hoje) {
+    const a = S.us_vix, b = S.us_vix3m;
+    if (!a || !b || velha(a, hoje) || velha(b, hoje)) return null;
+    const m = new Map(b.pontos), serie = a.pontos.filter(p => m.get(p[0]) > 0).map(p => [p[0], p[1] / m.get(p[0])]);
+    if (!serie.length) return null;
+    const [d, r] = serie[serie.length - 1];
+    if ((hoje - ms(d)) / DIA > 12) return null;
+    const leitura = r >= 1 ? 'Invertida' : r >= 0.92 ? 'Achatada' : 'Normal';
+    return cartao({ id: 'curvavix', titulo: 'Curva do VIX (1m ÷ 3m)', valor: f(r, 2), leitura, pontos: null, peso: 0, informativo: true, refs: [1],
+      texto: (r >= 1 ? 'Mais medo do próximo mês que dos próximos três: espere oscilações bruscas.' : r >= 0.92 ? 'O medo de curto prazo se aproxima do de 3 meses.' : 'Medo de curto prazo abaixo do de 3 meses, o comum.') + ' Mede risco, não direção.',
+      serie: serie.filter(p => ms(p[0]) >= ms(d) - 730 * DIA), eixo: x => f(x, 2), data: d, fonte: a.fonte, url: b.url });
+  }
   function jurosReaisEua(S, hoje, peso, cripto) {
     const s = S.us_real10; if (!s || velha(s, hoje)) return semDado('real', 'Juro real (TIPS 10a)', s, peso);
     const [d, v] = ult(s), a = antes(s, 91); if (a == null) return semDado('real', 'Juro real (TIPS 10a)', s, peso);
@@ -227,6 +242,7 @@
     } else out.push(semDado('fiscal', 'Dívida federal', dv, 0.75));
     out.push(dxy(S, hoje, 0.5, false));
     out.push(vix(S, hoje, 1));
+    { const cv = curvaVix(S, hoje); if (cv) out.push(cv); }
     return out;
   }
 
@@ -246,6 +262,7 @@
     out.push(jurosReaisEua(S, hoje, 1, true));
     out.push(fed(S, hoje, 1));
     out.push(vix(S, hoje, 1));
+    { const cv = curvaVix(S, hoje); if (cv) out.push(cv); }
     return out;
   }
 
@@ -266,7 +283,7 @@
   function avaliar(dados, mercado, agora) {
     const hoje = agora || Date.now(), S = (dados && dados.series) || {};
     const cartoes = (mercado === 'b3' ? brasil : mercado === 'eua' ? eua : cripto)(S, dados || {}, hoje);
-    const criterios = cartoes.map(c => ({ nome: c.titulo, valor: c.valor, leitura: c.leitura, pontos: c.pontos, peso: c.peso }));
+    const criterios = cartoes.filter(c => !c.informativo).map(c => ({ nome: c.titulo, valor: c.valor, leitura: c.leitura, pontos: c.pontos, peso: c.peso }));
     return { titulo: TITULOS[mercado], cartoes, criterios, atualizado: dados && dados.atualizado, resumo: resumir(cartoes) };
   }
 
@@ -305,11 +322,11 @@
 
   function render(el, res) {
     el.innerHTML = res.cartoes.map(c => {
-      const [cls, txt] = tagDe(c.pontos);
+      const [cls, txt] = c.informativo ? ['t-neutro', 'Só aviso'] : tagDe(c.pontos);
       const g = c.curva ? svgCurva(c) : svgSerie(c);
       const fonte = c.url && /^https:\/\//.test(c.url) ? `<a class="fonte" href="${esc(c.url)}" target="_blank" rel="noopener" title="Fonte: ${esc(c.fonte)}${c.data ? ' · dado de ' + esc(data(c.data)) : ''}" aria-label="Fonte: ${esc(c.fonte)}">↗</a>` : '';
       return `<article class="c mc" title="${esc(c.titulo + ': ' + c.texto)}">
-        <header class="ch"><span class="ct">${esc(c.titulo)}</span><span class="tag ${cls}" title="${c.pontos == null ? 'Fora da nota' : c.pontos + ' pontos · peso ' + f(c.peso, c.peso % 1 ? 2 : 0)}">${txt}</span></header>
+        <header class="ch"><span class="ct">${esc(c.titulo)}</span><span class="tag ${cls}" title="${c.informativo ? 'Aviso de risco: não entra na nota' : c.pontos == null ? 'Fora da nota' : c.pontos + ' pontos · peso ' + f(c.peso, c.peso % 1 ? 2 : 0)}">${txt}</span></header>
         <div class="mv"><span class="num">${esc(c.valor)}</span>${fonte}</div>
         <div class="mini msp"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${g.svg}</svg>
           ${g.sup ? `<span class="eixo e-sup">${g.sup}</span><span class="eixo e-inf">${g.inf}</span>` : ''}

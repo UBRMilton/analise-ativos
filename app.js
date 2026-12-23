@@ -555,7 +555,7 @@
   }
 
   // ---------- Resumo para o Claude ----------
-  const res = m => m.titulo + ':\n' + m.cartoes.map(c => `- ${c.titulo}: ${c.valor} — ${c.leitura}${c.pontos == null ? ' (fora da nota)' : ' (' + c.pontos + ' pts)'}`).join('\n');
+  const res = m => m.titulo + ':\n' + m.cartoes.map(c => `- ${c.titulo}: ${c.valor} — ${c.leitura}${c.informativo ? ' (aviso de risco; não entra na nota)' : c.pontos == null ? ' (fora da nota)' : ' (' + c.pontos + ' pts)'}`).join('\n');
   function resumo() {
     const d = estado.dados, r = d.resultado; if (!r) return '';
     const L = d.leituras || {};
