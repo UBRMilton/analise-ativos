@@ -6,7 +6,7 @@
 //   compra a moeda que caiu mais de 12% em 24 horas (vela de 1h fechada) e vende 24 horas depois.
 //
 // Configuração na Cloudflare:
-//   Trigger (Cron) ... 1 * * * *   (minuto 1 de cada hora)
+//   Trigger (Cron) ... 1,11,21,31,41,51 * * * *   (age no minuto 1; os outros só repetem se ele falhar)
 //   KV ............... namespace ligado com o nome ROBO
 //   ORIGEM ........... https://SEU-USUARIO.github.io
 //
@@ -26,7 +26,7 @@ export const REGRA = {
 const H = 3600;
 
 export function novoEstado(regra, t) {
-  return { versao: 1, inicio: t, regra, caixa: regra.capital, pos: [], ops: [], dias: [], ultima: 0, diaRef: null, avisos: [] };
+  return { versao: 1, inicio: t, regra, caixa: regra.capital, pos: [], ops: [], dias: [], ultima: 0, diaRef: null, avisos: [], total: regra.capital };
 }
 export const patrimonio = (e, precos) => e.caixa + e.pos.reduce((a, p) => a + p.qtd * (precos[p.m] || p.ultimo || p.preco), 0);
 
@@ -71,10 +71,25 @@ export function passo(e, d, hora) {
 }
 
 // ---------- Execução na Cloudflare ----------
-async function velas(m) {
-  const r = await fetch(`https://api.gateio.ws/api/v4/spot/candlesticks?currency_pair=${m}_USDT&interval=1h&limit=27`, { headers: { Accept: 'application/json' } });
-  if (!r.ok) throw new Error(`${m}: Gate.io respondeu ${r.status}`);
+async function ler(u, nome) {
+  const r = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; PlataformaAnalise/1.0)', Accept: 'application/json' } });
+  if (!r.ok) { if (r.body) await r.body.cancel(); throw new Error(`${nome} ${r.status}`); }
   return r.json();
+}
+/** Gate.io primeiro; OKX de reserva, convertida para o mesmo formato. */
+async function velas(m, hora) {
+  let motivo;
+  try {
+    const v = await ler(`https://api.gateio.ws/api/v4/spot/candlesticks?currency_pair=${m}_USDT&interval=1h&limit=27`, 'Gate.io');
+    if (lerVelas(v, hora)) return { v, fonte: 'Gate.io' };
+    motivo = 'Gate.io sem as velas da hora';
+  } catch (x) { motivo = x.message; }
+  try {
+    const j = await ler(`https://www.okx.com/api/v5/market/candles?instId=${m}-USDT&bar=1H&limit=27`, 'OKX');
+    const v = (j.data || []).map(k => [k[0] / 1000, k[7], k[4], k[2], k[3], k[1]]);
+    if (lerVelas(v, hora)) return { v, fonte: 'OKX' };
+    throw new Error('OKX sem as velas da hora');
+  } catch (x) { throw new Error(`${motivo}; ${x.message}`); }
 }
 /** Velas da Gate.io ([t, volUSDT, fecha, max, min, abre, vol, fechada]) para o formato do passo. */
 export function lerVelas(vs, hora) {
@@ -86,9 +101,12 @@ async function rodar(env, agora) {
   const hora = Math.floor(agora / H) * H;
   const e = JSON.parse(await env.ROBO.get('estado') || 'null') || novoEstado(REGRA, hora);
   if (hora <= e.ultima) return e;
-  const d = {}, falhas = [];
-  await Promise.all(MOEDAS.map(async m => { try { d[m] = lerVelas(await velas(m), hora); if (!d[m]) falhas.push(m); } catch (x) { falhas.push(m); } }));
-  if (falhas.length) e.avisos = [...e.avisos, [hora, `sem dados: ${falhas.join(', ')}`]].slice(-50);
+  const d = {}, falhas = [], fontes = {}; let motivo = '';
+  await Promise.all(MOEDAS.map(async m => {
+    try { const x = await velas(m, hora); d[m] = lerVelas(x.v, hora); fontes[x.fonte] = (fontes[x.fonte] || 0) + 1; } catch (x) { falhas.push(m); motivo = x.message; }
+  }));
+  e.fontes = fontes; e.avisos = e.avisos.filter(a => a[0] !== hora); // um aviso por hora
+  if (falhas.length) e.avisos = [...e.avisos, [hora, `sem dados: ${falhas.join(', ')} (${motivo})`.slice(0, 300)]].slice(-50);
   if (falhas.length <= MOEDAS.length / 2) passo(e, d, hora); // com metade das moedas fora do ar, não faz nada
   e.ops = e.ops.slice(-500); e.dias = e.dias.slice(-800);
   await env.ROBO.put('estado', JSON.stringify(e));
