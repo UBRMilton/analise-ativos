@@ -166,12 +166,14 @@ async function criptoDerivativos(p) {
   const base = 'https://api.gateio.ws/api/v4/futures/usdt';
   const [ct, fr, st] = await Promise.all([
     buscar(`${base}/contracts/${c}`),
-    buscar(`${base}/funding_rate?contract=${c}&limit=21`).catch(() => []),
+    buscar(`${base}/funding_rate?contract=${c}&limit=200`).catch(() => []), // a Gate.io guarda 30 dias
     buscar(`${base}/contract_stats?contract=${c}&interval=1h&limit=48`).catch(() => []),
   ]);
   return {
     fonte: 'Gate.io (futuros perpétuos USDT)', contrato: c,
     funding: +ct.funding_rate, fundingProximo: +(ct.funding_rate_indicative || ct.funding_rate), intervaloH: (ct.funding_interval || 28800) / 3600,
+    juroBase8h: ct.interest_rate != null ? +ct.interest_rate / 3 : null, // juro diário do contrato, em 8 horas
+    oiLado: ct.position_size != null ? +ct.position_size * +ct.quanto_multiplier * +ct.mark_price : null, // contratos em aberto, contados uma vez
     marca: +ct.mark_price, indice: +ct.index_price,
     fundingHist: (fr || []).map(x => [x.t, +x.r]).reverse(),
     horas: (st || []).map(x => ({ t: x.time, oi: x.open_interest_usd, preco: x.mark_price, lsr: x.lsr_account, lsrTop: x.top_lsr_size,
