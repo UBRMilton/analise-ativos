@@ -280,6 +280,7 @@ async function rodar(env, agora) {
   await Promise.all(MOEDAS.map(async m => {
     try { const x = await velas(m, hora); d[m] = lerVelas(x.v, hora); fontes[x.fonte] = (fontes[x.fonte] || 0) + 1; } catch (x) { falhas.push(m); motivo = x.message; }
   }));
+  if (falhas.length && agora - hora < 1800) { e.esperas = (e.esperas || 0) + 1; await env.ROBO.put('estado', JSON.stringify(e)); return e; } // tenta de novo em 10 min, até o minuto 31
   e.fontes = fontes; e.avisos = e.avisos.filter(a => a[0] !== hora); // um aviso por hora
   if (falhas.length) e.avisos = [...e.avisos, [hora, `sem dados: ${falhas.join(', ')} (${motivo})`.slice(0, 300)]].slice(-50);
   if (falhas.length <= MOEDAS.length / 2) passo(e, d, hora); // com metade das moedas fora do ar, não faz nada
@@ -322,6 +323,8 @@ async function rodarLiga(env, agora, vol) {
     try { const x = await velas5(m, (fim - de) / V + 14, orc); d[m] = new Map(x.v.map(k => [k[0], k])); if (!d[m].has(fim)) throw new Error(`${x.fonte} sem a última vela`); fontes[x.fonte] = (fontes[x.fonte] || 0) + 1; }
     catch (x) { delete d[m]; falhas.push(m); motivo = x.message; }
   }));
+  // Faltou alguma moeda: espera até 30 minutos e processa tudo junto, na ordem certa, em vez de seguir sem ela
+  if (falhas.length && desde && fim - desde < 6 * V) { L.esperas = (L.esperas || 0) + 1; await env.ROBO.put(chave, JSON.stringify(L)); return L; }
   const hora = Math.floor(fim / H) * H; L.fontes = fontes; L.avisos = L.avisos.filter(a => a[0] !== hora);
   if (desde && de > desde + V) L.avisos.push([hora, `parado por ${Math.round((de - desde) / H)} h`]);
   if (falhas.length) L.avisos.push([hora, `sem dados: ${falhas.join(', ')} (${motivo})`.slice(0, 300)]);
