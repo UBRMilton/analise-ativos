@@ -44,7 +44,7 @@
   function tela(e) {
     const r = e.regra, res = e.total / r.capital - 1, ops = e.ops, ac = ops.filter(o => o.ret > 0).length;
     const dd = e.maiorQueda || 0;
-    const atras = !e.replay && Date.now() / 1000 - e.ultima > 3 * 3600;
+    const atras = !e.replay && Date.now() / 1000 - (e.ultima || e.inicio) > 3 * 3600;
     const kpi = (r, v, c = '', s = '') => `<div class="rk"><span class="mut">${r}</span><b class="num ${c}">${v}</b><span class="mut">${s}</span></div>`;
     const lin = (a, b) => `<tr><td>${a}</td><td class="num dir-t">${b}</td></tr>`;
     return `${e.replay ? `<p class="rav"><b>Isto é uma repetição do passado, não o robô ao vivo.</b> Preços reais de ${esc(e.replay)}, com dinheiro fictício.</p>` : atras ? '<p class="rav">O robô não atualiza há mais de 3 horas.</p>' : ''}
@@ -67,7 +67,7 @@
         c.innerHTML = '<p class="mut">Carregando…</p>';
         const r = await fetch(base + '/estado'); e = await r.json(); if (!r.ok) throw new Error(e.erro || 'sem resposta');
       }
-      c.innerHTML = tela(e); $('roboInfo').textContent = e.replay ? '' : 'atualizado em ' + dt(e.ultima, true);
+      c.innerHTML = tela(e); $('roboInfo').textContent = e.replay ? '' : e.ultima ? 'preços de ' + dt(e.ultima, true) : 'aguardando a primeira leitura';
     } catch (x) { c.innerHTML = `<p class="mut">Não consegui ler o robô: ${esc(x.message)}</p>`; }
   }
   $('abrirRobo').addEventListener('click', abrir);

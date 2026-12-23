@@ -99,6 +99,6 @@ Gate.io e registra compras e vendas fictícias. Não tem chave de corretora nem 
 
 1. Na Cloudflare, crie outro Worker (ex.: `robo-simulado`) e cole o conteúdo de `robo/robo.js`.
 2. Crie um namespace em **Storage & Databases → KV** e ligue-o ao Worker em **Settings → Bindings** com o nome `ROBO`.
-3. Em **Settings → Trigger Events**, adicione o Cron `1,31 * * * *` (o minuto 31 só age se o minuto 1 tiver falhado).
+3. Em **Settings → Trigger Events**, adicione o Cron `1,11,21,31,41,51 * * * *` (ele age no minuto 1; os outros só repetem se esse falhar).
 4. Em **Variables**, crie `ORIGEM` com o endereço do seu site.
 5. Coloque o endereço do Worker em `ROBO_URL`, no `config.js`.
