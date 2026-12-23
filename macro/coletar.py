@@ -11,7 +11,7 @@ Fontes (todas gratuitas e sem chave):
   B3 ........................... curva de juros futuros (contratos DI1) do dia
   Tesouro dos EUA .............. curva de Treasuries (nominal e real) e dívida federal
   Federal Reserve (H.6) ........ M2 dos EUA
-  Yahoo Finance ................ índice do dólar (DXY) e VIX
+  Yahoo Finance ................ índice do dólar (DXY), VIX e VIX de 3 meses
   DefiLlama .................... estoque de stablecoins
 """
 import csv, datetime as dt, io, json, os, sys, time, urllib.request
@@ -230,7 +230,8 @@ def coletar_m2_eua(s):
 
 
 def coletar_yahoo(s):
-    for chave, simb, nome in (('us_dxy', 'DX-Y.NYB', 'Índice do dólar (DXY)'), ('us_vix', '^VIX', 'VIX (volatilidade do S&P 500)')):
+    for chave, simb, nome in (('us_dxy', 'DX-Y.NYB', 'Índice do dólar (DXY)'), ('us_vix', '^VIX', 'VIX (volatilidade do S&P 500)'),
+                              ('us_vix3m', '^VIX3M', 'VIX de 3 meses')):
         url = f'https://query1.finance.yahoo.com/v8/finance/chart/{urllib.request.quote(simb)}?range=5y&interval=1d'
         try:
             r = json.loads(baixar(url))['chart']['result'][0]

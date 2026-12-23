@@ -9,7 +9,9 @@ e as manchetes usadas no tom das notícias.
 Grava arquivos mensais pequenos em dados/historico/ (CSV e JSONL), sem duplicar linhas já gravadas.
 Uma fonte que falha não interrompe as outras: o erro vai para dados/historico/erros.csv.
 """
-import csv, datetime as dt, gzip, io, json, os, sys, time, urllib.parse, urllib.request
+import csv, datetime as dt, gzip, io, json, os, re, sys, time, urllib.parse, urllib.request
+import xml.etree.ElementTree as ET
+from email.utils import parsedate_to_datetime
 
 WORKER = os.environ.get('WORKER_URL', 'https://analise-ativos.ubrmilton.workers.dev').rstrip('/')
 BASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dados', 'historico')
@@ -18,7 +20,7 @@ MES = AGORA.strftime('%Y-%m')
 HOJE = AGORA.strftime('%Y-%m-%d')
 UA = 'Mozilla/5.0 (analise-ativos; coleta de historico)'
 
-CRIPTOS = ['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'DOGE', 'ADA', 'AVAX', 'LINK', 'DOT', 'TON', 'SUI',
+CRIPTOS = ['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'DOGE', 'ADA', 'AVAX', 'LINK', 'DOT', 'BCH', 'SUI',
            'NEAR', 'APT', 'ARB', 'OP', 'LTC', 'TRX', 'PEPE', 'ATOM', 'HYPE']
 LISTAS_ACOES = ['largest_market_cap', 'ms_technology', 'growth_technology_stocks']
 NOTICIAS = [('NVDA stock', 'en'), ('AMD stock', 'en'), ('MU stock', 'en'), ('AVGO stock', 'en'),
@@ -87,6 +89,15 @@ def acrescentar_jsonl(nome, itens, chave):
         for i in novos:
             f.write(json.dumps(i, ensure_ascii=False, separators=(',', ':')) + '\n')
     return len(novos)
+
+
+def coletado_hoje(nome):
+    caminho = os.path.join(BASE, nome)
+    if not os.path.exists(caminho):
+        return False
+    with open(caminho, encoding='utf-8') as f:
+        # A data da coleta é a primeira coluna; outras datas da linha (próximo resultado) não contam
+        return any(l.startswith(HOJE + ',') for l in f)
 
 
 def r6(x):
@@ -175,13 +186,53 @@ def acoes():
     print(f'ações: {n} linhas de consenso e datas de resultado')
 
 
-def noticias():
+def google_direto(q, lang):
+    """Google Notícias sem passar pelo Worker: às vezes ele recusa a Cloudflare e aceita o GitHub, ou o contrário."""
+    loc = 'hl=pt-BR&gl=BR&ceid=BR:pt-419' if lang == 'pt' else 'hl=en-US&gl=US&ceid=US:en'
+    url = f'https://news.google.com/rss/search?q={urllib.parse.quote(q + " when:30d")}&{loc}'
+    with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': UA}), timeout=12) as r:
+        raiz = ET.fromstring(r.read())
     itens = []
-    for q, lang in NOTICIAS:
+    for it in raiz.iter('item'):
+        titulo, fonte = (it.findtext('title') or '').strip(), (it.findtext('source') or '').strip()
+        if fonte and titulo.endswith(' - ' + fonte):
+            titulo = titulo[:-(len(fonte) + 3)]
         try:
-            # O Google às vezes recusa por alguns minutos: uma tentativa curta, sem insistir
-            j = worker(f'/noticias?q={urllib.parse.quote(q)}&lang={lang}', tentativas=2, espera=20)
-            for n in j.get('itens') or []:
+            data = int(parsedate_to_datetime(it.findtext('pubDate')).timestamp())
+        except Exception:  # noqa: BLE001
+            data = None
+        if titulo and not re.fullmatch(r'[A-Z0-9_]+', titulo):
+            itens.append({'titulo': titulo, 'fonte': fonte, 'data': data})
+    return sorted(itens, key=lambda x: -(x['data'] or 0))[:30]
+
+
+def buscas_de_hoje():
+    """Buscas que já trouxeram manchetes hoje: só as que faltam são refeitas na execução seguinte."""
+    caminho = os.path.join(BASE, f'noticias/manchetes-{MES}.jsonl')
+    feitas = set()
+    if os.path.exists(caminho):
+        with open(caminho, encoding='utf-8') as f:
+            for l in f:
+                try:
+                    i = json.loads(l)
+                    if i.get('coletado') == HOJE:
+                        feitas.add(i['busca'])
+                except ValueError:
+                    pass
+    return feitas
+
+
+def noticias():
+    itens, feitas = [], set() if os.environ.get('TUDO') else buscas_de_hoje()
+    for q, lang in NOTICIAS:
+        if q in feitas:
+            continue
+        try:
+            try:
+                lista = worker(f'/noticias?q={urllib.parse.quote(q)}&lang={lang}', tentativas=1, espera=12).get('itens') or []
+            except Exception:  # noqa: BLE001
+                lista = google_direto(q, lang)
+            for n in lista:
                 itens.append({'busca': q, 'coletado': HOJE, 'data': n.get('data'), 'titulo': n.get('titulo'), 'fonte': n.get('fonte')})
             time.sleep(2)
         except Exception as e:  # noqa: BLE001
@@ -194,10 +245,11 @@ def main():
     os.makedirs(BASE, exist_ok=True)
     cripto()
     mercado_cripto()
-    # Ações e notícias mudam no máximo uma vez por dia: só na execução da noite (UTC)
-    if AGORA.hour >= 18 or os.environ.get('TUDO'):
+    # Ações e notícias: uma vez por dia. O GitHub atrasa os horários agendados em várias horas, então a regra
+    # é "ainda não coletado hoje", e não uma hora fixa (que podia nunca ser atingida)
+    if os.environ.get('TUDO') or not coletado_hoje(f'acoes/consenso-{MES}.csv'):
         acoes()
-        noticias()
+    noticias()  # cada execução tenta só as buscas que ainda faltam no dia
     acrescentar_csv('erros.csv', ['quando', 'fonte', 'item', 'erro'],
                     [{'quando': AGORA.strftime('%Y-%m-%dT%H:%M'), 'fonte': f, 'item': i, 'erro': e[:300]} for f, i, e in erros],
                     ('quando', 'fonte', 'item'))
